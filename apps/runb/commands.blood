@@ -45,3 +45,26 @@ priv fn stop(name: str)
     }
     attached(limactl(["stop", name.clone()])?)?
 }
+
+priv fn ssh(name: str, words: Vec<str>) -> u8
+    needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
+{
+    if status_of(name)? != "running" {
+        std.sys.Stdio.eprintln("runb: not running")
+        return 1
+    }
+    interactive(limactl(shell_args(name, words))?)?
+}
+
+priv fn shell_args(name: str, words: Vec<str>) -> Vec<str> {
+    let args: Vec<str> = ["shell", name.clone()]
+    let leading = true
+    for word in words {
+        if !(leading && word == "--") {
+            args.push(word.clone())
+        }
+        leading = false
+    }
+    args
+}

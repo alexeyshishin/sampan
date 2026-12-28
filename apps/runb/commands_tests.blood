@@ -149,3 +149,17 @@ test "delete leaves other docker contexts alone" {
         assert transcript()? == ["not created"]
     }
 }
+
+test "ssh passes the command through and drops only the leading separator" {
+    let args = shell_args("runb", ["--", "git", "log", "--", "file"])
+    assert args == ["shell", "runb", "git", "log", "--", "file"]
+}
+
+test "ssh into a stopped instance fails without running a shell" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(STOPPED, "")?
+        assert ssh("runb", [])? == 1
+        assert std.sys.Stdio.Capture.stderr_text()? == "runb: not running\n"
+        assert transcript()?.is_empty()
+    }
+}

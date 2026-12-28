@@ -18,6 +18,10 @@ pub fn main() -> u8
             "start" => start(INSTANCE)?,
             "stop" => stop(INSTANCE)?,
             "delete" => delete(INSTANCE)?,
+            "ssh" => {
+                let words = std.os.args()
+                return ssh(INSTANCE, words.slice(1, words.len()))?
+            },
             _ => {
                 std.sys.Stdio.eprintln("runb: unknown command $word")
                 return 1
