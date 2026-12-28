@@ -1,0 +1,14 @@
+namespace runb
+
+test "the status is taken from the line of the named instance" {
+    let listing =
+    r#"{"name":"other","status":"Running","cpus":4}
+    {"name":"runb","status":"Stopped","cpus":2} "#
+    assert listed_status(listing, "runb")? == "stopped"
+}
+
+test "an instance missing from the listing is not created" {
+    let listing = r#"{"name":"runb-old","status":"Running"}"#
+    assert listed_status(listing, "runb")? == "not created"
+    assert listed_status("", "runb")? == "not created"
+}

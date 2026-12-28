@@ -1,11 +1,52 @@
 namespace runb
 
 pub const VERSION: str = "0.1.0"
+priv const INSTANCE: str = "runb"
+
+@derive(std.Json)
+priv struct Instance {
+    priv name: str,
+    priv status: str,
+}
 
 pub fn version_line() -> str {
     "runb $VERSION\n"
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(version_line())?
+pub fn main() -> u8
+    needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+{
+    match std.sys.Env.arg(0) {
+        .None => std.sys.Stdio.write_out(version_line())?,
+        .Some(word) => {
+            if word != "status" {
+                std.sys.Stdio.eprintln("runb: unknown command $word")
+                return 1
+            }
+            std.sys.Stdio.write_out("${status_of(INSTANCE)?}\n")?
+        },
+    }
+    0
+}
+
+priv fn status_of(name: str) -> str
+    needs { std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+{
+    let command = std.sys.command("limactl")
+    command.args.push("list")
+    command.args.push("--json")
+    let output = std.sys.Process.run(command)?
+    listed_status(output.stdout, name)?
+}
+
+priv fn listed_status(listing: str, name: str) -> str fails { std.json.Bad } {
+    for line in listing.lines() {
+        let instance = std.json.decode<Instance>(line)?
+        if instance.name == name {
+            return std.text.ascii_lower_str(instance.status)
+        }
+    }
+    "not created"
 }
