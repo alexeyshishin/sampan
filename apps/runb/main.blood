@@ -9,13 +9,16 @@ priv struct Instance {
     priv status: str,
 }
 
+@derive(Copy)
+priv struct HomeUnset {}
+
 pub fn version_line() -> str {
     "runb $VERSION\n"
 }
 
 pub fn main() -> u8
     needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
     match std.sys.Env.arg(0) {
         .None => std.sys.Stdio.write_out(version_line())?,
@@ -33,8 +36,8 @@ pub fn main() -> u8
 }
 
 priv fn start(name: str)
-    needs { std.sys.Process, std.sys.Stdio }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+    needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
     let status = status_of(name)?
     if status == "running" {
@@ -48,40 +51,57 @@ priv fn start(name: str)
     } else {
         args.push(name.clone())
     }
-    attached_limactl(move args)?
+    attached(limactl(move args)?)?
 }
 
 priv fn stop(name: str)
-    needs { std.sys.Process, std.sys.Stdio }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+    needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
     let status = status_of(name)?
     if status == "not created" || status == "stopped" {
         std.sys.Stdio.write_out("not running\n")?
         return
     }
-    attached_limactl(["stop", name.clone()])?
+    attached(limactl(["stop", name.clone()])?)?
 }
 
-priv fn attached_limactl(move args: Vec<str>)
+priv fn attached(move command: std.sys.Command)
     needs { std.sys.Process }
     fails { std.sys.IoError, std.sys.Nonzero }
 {
-    let command = std.sys.command("limactl")
-    command.args = move args
     command.stdout = std.sys.Stream.Inherit
     command.stderr = std.sys.Stream.Inherit
     let _ = std.sys.Process.run(command)?
 }
 
-priv fn status_of(name: str) -> str
-    needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+priv fn limactl(move args: Vec<str>) -> std.sys.Command
+    needs { std.sys.Env }
+    fails { HomeUnset }
 {
-    let command = std.sys.command("limactl")
-    command.args.push("list")
-    command.args.push("--json")
-    let output = std.sys.Process.run(command)?
+    let command = std.sys.command("env")
+    command.args = ["LIMA_HOME=${lima_home()?}", "limactl"]
+    for arg in move args {
+        command.args.push(arg)
+    }
+    command
+}
+
+priv fn lima_home() -> str needs { std.sys.Env } fails { HomeUnset } {
+    if std.sys.Env.var("RUNB_HOME") is .Some(runb_home) {
+        return std.path.join(runb_home, "_lima")
+    }
+    let .Some(home) = std.sys.Env.var("HOME") else {
+        fail HomeUnset {}
+    }
+    std.path.join(home, ".runb/_lima")
+}
+
+priv fn status_of(name: str) -> str
+    needs { std.sys.Env, std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
+{
+    let output = std.sys.Process.run(limactl(["list", "--json"])?)?
     listed_status(output.stdout, name)?
 }
 
