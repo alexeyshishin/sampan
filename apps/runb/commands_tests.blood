@@ -1,0 +1,151 @@
+namespace runb
+
+priv const LIMA: str = "env LIMA_HOME=/runb/_lima limactl"
+priv const SOCKET: str = "host=unix:///runb/_lima/runb/sock/docker.sock"
+priv const RUNNING: str = r#"{"name":"runb","status":"Running"}"#
+priv const STOPPED: str = r#"{"name":"runb","status":"Stopped"}"#
+
+priv layer FakeHost: std.sys.Process needs { std.sys.Fs, std.sys.Stdio } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        let line = "${cmd.program} ${std.text.join(cmd.args, " ")}"
+        let answer = ""
+        if line.ends_with("limactl list --json") {
+            answer = std.sys.Fs.read_text("/fake/listing") ?? ""
+        } else if line.starts_with("docker context ls") {
+            answer = std.sys.Fs.read_text("/fake/contexts") ?? ""
+        } else {
+            std.sys.Stdio.write_out("$line\n")?
+        }
+        let code: u8 = 0
+        let failure = std.sys.Fs.read_text("/fake/failure") ?? ""
+        if !failure.is_empty() && line.contains(failure) {
+            code = 1
+        }
+        std.sys.Output { status: std.sys.Exit.Code { code }, stdout: answer, stderr: "" }
+    }
+
+    fn self_path() -> str fails { std.sys.IoError } {
+        fail std.sys.io(std.sys.IoKind.NotFound, "")
+    }
+
+    fn pid() -> u32 {
+        1
+    }
+
+    fn kill(pid: u64, sig: i32) fails { std.os.Errno } {
+        fail std.os.Errno { code: std.os.ESRCH }
+    }
+
+    fn ignore_sigpipe() {
+        ()
+    }
+
+    fn exit(code: u8) {
+        ()
+    }
+}
+
+priv fn given_host(listing: str, contexts: str)
+    needs { std.sys.Env.TestControl, std.sys.Fs }
+    fails { std.sys.IoError }
+{
+    std.sys.Env.Test.set("RUNB_HOME", "/runb")
+    std.sys.Fs.make_dir_all("/fake")?
+    std.sys.write_text("/fake/listing", listing)?
+    std.sys.write_text("/fake/contexts", contexts)?
+}
+
+priv fn transcript() -> Vec<str>
+    needs { std.sys.Stdio.CaptureControl }
+    fails { std.Malformed }
+{
+    std.sys.Stdio.Capture.stdout_text()?.lines()
+}
+
+test "start creates a missing instance from the template and adds a docker context" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host("", "default\n")?
+        start("runb")?
+        assert transcript()? == [
+            "$LIMA start --tty=false --name=runb template:docker",
+            "docker context create runb --docker $SOCKET",
+        ]
+    }
+}
+
+test "start boots a stopped instance by name and updates its docker context" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(STOPPED, "default\nrunb\n")?
+        start("runb")?
+        assert transcript()? == [
+            "$LIMA start --tty=false runb",
+            "docker context update runb --docker $SOCKET",
+        ]
+    }
+}
+
+test "start leaves a running instance alone but still saves the docker context" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(RUNNING, "default\n")?
+        start("runb")?
+        assert transcript()? == [
+            "already running",
+            "docker context create runb --docker $SOCKET",
+        ]
+    }
+}
+
+test "a failed boot saves no docker context" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(STOPPED, "default\n")?
+        std.sys.write_text("/fake/failure", "limactl start")?
+        let outcome: Option<()> = try start("runb")
+        assert outcome.is_none()
+        assert transcript()? == ["$LIMA start --tty=false runb"]
+    }
+}
+
+test "stop shuts down a running instance" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(RUNNING, "")?
+        stop("runb")?
+        assert transcript()? == ["$LIMA stop runb"]
+    }
+}
+
+test "stop does nothing for a stopped or missing instance" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(STOPPED, "")?
+        stop("runb")?
+        given_host("", "")?
+        stop("runb")?
+        assert transcript()? == ["not running", "not running"]
+    }
+}
+
+test "delete removes the instance and its docker context" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(RUNNING, "default\nrunb\n")?
+        delete("runb")?
+        assert transcript()? == [
+            "$LIMA delete --force runb",
+            "docker context rm --force runb",
+        ]
+    }
+}
+
+test "delete removes a leftover docker context when the instance is gone" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host("", "default\nrunb\n")?
+        delete("runb")?
+        assert transcript()? == ["not created", "docker context rm --force runb"]
+    }
+}
+
+test "delete leaves other docker contexts alone" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host("", "default\nrunb-old\n")?
+        delete("runb")?
+        assert transcript()? == ["not created"]
+    }
+}
