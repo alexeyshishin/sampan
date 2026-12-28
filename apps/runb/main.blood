@@ -19,15 +19,46 @@ pub fn main() -> u8
 {
     match std.sys.Env.arg(0) {
         .None => std.sys.Stdio.write_out(version_line())?,
-        .Some(word) => {
-            if word != "status" {
+        .Some(word) => match word {
+            "status" => std.sys.Stdio.write_out("${status_of(INSTANCE)?}\n")?,
+            "start" => start(INSTANCE)?,
+            _ => {
                 std.sys.Stdio.eprintln("runb: unknown command $word")
                 return 1
-            }
-            std.sys.Stdio.write_out("${status_of(INSTANCE)?}\n")?
+            },
         },
     }
     0
+}
+
+priv fn start(name: str)
+    needs { std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+{
+    let status = status_of(name)?
+    if status == "running" {
+        std.sys.Stdio.write_out("already running\n")?
+        return
+    }
+    let args: Vec<str> = ["start", "--tty=false"]
+    if status == "not created" {
+        args.push("--name=$name")
+        args.push("template:docker")
+    } else {
+        args.push(name.clone())
+    }
+    attached_limactl(move args)?
+}
+
+priv fn attached_limactl(move args: Vec<str>)
+    needs { std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero }
+{
+    let command = std.sys.command("limactl")
+    command.args = move args
+    command.stdout = std.sys.Stream.Inherit
+    command.stderr = std.sys.Stream.Inherit
+    let _ = std.sys.Process.run(command)?
 }
 
 priv fn status_of(name: str) -> str
