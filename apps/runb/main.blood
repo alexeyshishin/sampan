@@ -44,7 +44,7 @@ priv fn start(name: str)
         }
         attached(limactl(move args)?)?
     }
-    save_docker_context(name)?
+    save_docker_context(name, docker_socket(name)?)?
 }
 
 priv fn delete(name: str)
@@ -59,32 +59,6 @@ priv fn delete(name: str)
     if has_docker_context(name)? {
         let _ = docker(["context", "rm", "--force", name.clone()])?
     }
-}
-
-priv fn save_docker_context(name: str)
-    needs { std.sys.Env, std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero, HomeUnset }
-{
-    let verb = if has_docker_context(name)? { "update" } else { "create" }
-    let socket = std.path.join(lima_home()?, "$name/sock/docker.sock")
-    let _ = docker(["context", verb, name.clone(), "--docker", "host=unix://$socket"])?
-}
-
-priv fn has_docker_context(name: str) -> bool
-    needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero }
-{
-    let names = docker(["context", "ls", "--format", "{{.Name}}"])?.stdout
-    names.lines().contains(name)
-}
-
-priv fn docker(move args: Vec<str>) -> std.sys.Output
-    needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero }
-{
-    let command = std.sys.command("docker")
-    command.args = move args
-    std.sys.Process.run(command)?
 }
 
 priv fn stop(name: str)

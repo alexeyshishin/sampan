@@ -1,0 +1,26 @@
+namespace runb
+
+priv fn save_docker_context(name: str, socket: str)
+    needs { std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero }
+{
+    let verb = if has_docker_context(name)? { "update" } else { "create" }
+    let _ = docker(["context", verb, name.clone(), "--docker", "host=unix://$socket"])?
+}
+
+priv fn has_docker_context(name: str) -> bool
+    needs { std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero }
+{
+    let names = docker(["context", "ls", "--format", "{{.Name}}"])?.stdout
+    names.lines().contains(name)
+}
+
+priv fn docker(move args: Vec<str>) -> std.sys.Output
+    needs { std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero }
+{
+    let command = std.sys.command("docker")
+    command.args = move args
+    std.sys.Process.run(command)?
+}

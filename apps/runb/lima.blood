@@ -40,6 +40,10 @@ priv fn lima_home() -> str needs { std.sys.Env } fails { HomeUnset } {
     std.path.join(home, ".runb/_lima")
 }
 
+priv fn docker_socket(name: str) -> str needs { std.sys.Env } fails { HomeUnset } {
+    std.path.join(lima_home()?, "$name/sock/docker.sock")
+}
+
 priv fn status_of(name: str) -> str
     needs { std.sys.Env, std.sys.Process }
     fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
