@@ -1,0 +1,17 @@
+namespace fmtcheck
+
+pub fn main() -> u8
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let status: u8 = 0
+    for path in blood_files(".")? {
+        for line in long_lines(std.sys.Fs.read_text(path)?) {
+            let place = "$path:${line.number}"
+            let report = "$place: ${line.columns} columns, limit $MAX_COLUMNS\n"
+            std.sys.Stdio.write_out(report)?
+            status = 1
+        }
+    }
+    status
+}

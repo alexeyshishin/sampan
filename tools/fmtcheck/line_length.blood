@@ -1,0 +1,30 @@
+namespace fmtcheck
+
+priv const MAX_COLUMNS: u64 = 100
+
+@derive(Copy, std.Eq, std.Show)
+pub struct LongLine {
+    pub number: u64,
+    pub columns: u64,
+}
+
+pub fn long_lines(text: str) -> Vec<LongLine> {
+    let found: Vec<LongLine> = []
+    let number: u64 = 0
+    for line in text.lines() {
+        number = number + 1
+        let columns = width(line)
+        if columns > MAX_COLUMNS {
+            found.push(LongLine { number, columns })
+        }
+    }
+    found
+}
+
+priv fn width(line: str) -> u64 {
+    let columns: u64 = 0
+    for _ in line.chars() {
+        columns = columns + 1
+    }
+    columns
+}

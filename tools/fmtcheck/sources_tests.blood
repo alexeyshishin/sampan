@@ -1,0 +1,12 @@
+namespace fmtcheck
+
+test "finds nested blood files and skips hidden folders and other files" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/work/apps")?
+        std.sys.Fs.make_dir_all("/work/.blood")?
+        std.sys.write_text("/work/apps/main.blood", "")?
+        std.sys.write_text("/work/apps/notes.md", "")?
+        std.sys.write_text("/work/.blood/cached.blood", "")?
+        assert blood_files("/work")? == ["/work/apps/main.blood"]
+    }
+}

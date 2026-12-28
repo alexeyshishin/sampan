@@ -1,0 +1,26 @@
+namespace fmtcheck
+
+pub fn blood_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let found: Vec<str> = []
+    collect(root, mut found)?
+    found
+}
+
+priv fn collect(dir: str, mut found: Vec<str>)
+    needs { std.sys.Fs }
+    fails { std.sys.IoError }
+{
+    for entry in std.sys.Fs.list(dir)? {
+        if entry.name.starts_with(".") {
+            continue
+        }
+        let path = std.path.join(dir, entry.name)
+        match entry.kind {
+            .Dir => collect(path, mut found)?,
+            .File => if path.ends_with(".blood") {
+                found.push(path)
+            },
+            .Symlink | .Other => {},
+        }
+    }
+}

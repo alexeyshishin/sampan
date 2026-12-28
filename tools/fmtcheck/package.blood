@@ -1,0 +1,5 @@
+Package {
+    name: "fmtcheck"
+    entry: "fmtcheck.main"
+    caps: [.Fs, .Stdio]
+}

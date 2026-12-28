@@ -1,0 +1,22 @@
+namespace fmtcheck
+
+priv fn line_of(glyph: str, columns: u64) -> str {
+    let line = ""
+    for _ in 0..columns {
+        line.push(glyph)
+    }
+    line
+}
+
+test "only the lines over the limit are reported, numbered from one" {
+    let text = "${line_of("a", 100)}\n${line_of("b", 101)}\n"
+    assert long_lines(text) == [LongLine { number: 2, columns: 101 }]
+}
+
+test "a multibyte code point takes one column" {
+    assert long_lines(line_of("я", 100)).is_empty()
+}
+
+test "a carriage return before the line feed takes no column" {
+    assert long_lines("${line_of("a", 100)}\r\n").is_empty()
+}
