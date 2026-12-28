@@ -22,6 +22,7 @@ pub fn main() -> u8
         .Some(word) => match word {
             "status" => std.sys.Stdio.write_out("${status_of(INSTANCE)?}\n")?,
             "start" => start(INSTANCE)?,
+            "stop" => stop(INSTANCE)?,
             _ => {
                 std.sys.Stdio.eprintln("runb: unknown command $word")
                 return 1
@@ -48,6 +49,18 @@ priv fn start(name: str)
         args.push(name.clone())
     }
     attached_limactl(move args)?
+}
+
+priv fn stop(name: str)
+    needs { std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad }
+{
+    let status = status_of(name)?
+    if status == "not created" || status == "stopped" {
+        std.sys.Stdio.write_out("not running\n")?
+        return
+    }
+    attached_limactl(["stop", name.clone()])?
 }
 
 priv fn attached_limactl(move args: Vec<str>)
