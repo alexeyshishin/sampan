@@ -48,14 +48,18 @@ priv fn limactl(move args: Vec<str>) -> std.sys.Command
     command
 }
 
-priv fn lima_home() -> str needs { std.sys.Env } fails { HomeUnset } {
-    if std.sys.Env.var("RUNB_HOME") is .Some(runb_home) {
-        return std.path.join(runb_home, "_lima")
+priv fn runb_home() -> str needs { std.sys.Env } fails { HomeUnset } {
+    if std.sys.Env.var("RUNB_HOME") is .Some(custom) {
+        return custom
     }
     let .Some(home) = std.sys.Env.var("HOME") else {
         fail HomeUnset {}
     }
-    std.path.join(home, ".runb/_lima")
+    std.path.join(home, ".runb")
+}
+
+priv fn lima_home() -> str needs { std.sys.Env } fails { HomeUnset } {
+    std.path.join(runb_home()?, "_lima")
 }
 
 priv fn docker_socket(name: str) -> str needs { std.sys.Env } fails { HomeUnset } {

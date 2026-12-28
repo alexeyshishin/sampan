@@ -65,9 +65,12 @@ priv fn transcript() -> Vec<str>
 test "start creates a missing instance from the template and adds a docker context" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         given_host("", "default\n")?
+        std.sys.Fs.make_dir_all("/runb/images")?
+        std.sys.write_text("/runb/images/docker-$VERSION.img", "")?
+        let images = r#".images=[{"location":"/runb/images/docker-0.1.0.img"}]"#
         assert start("runb", [])? == 0
         assert transcript()? == [
-            "$LIMA start --tty=false --mount-none --name=runb template:docker",
+            "$LIMA start --tty=false --mount-none --name=runb template:docker --set $images",
             "docker context create runb --docker $SOCKET",
         ]
     }

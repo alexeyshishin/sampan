@@ -1,6 +1,5 @@
 Package {
     name: "runb"
     entry: "runb.main"
-    caps: [.Env, .Process, .Stdio]
-    test_caps: [.Fs]
+    caps: [.Env, .Fs, .Process, .Stdio]
 }

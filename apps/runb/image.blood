@@ -1,0 +1,72 @@
+namespace runb
+
+priv const TEMPLATE: str = "template:docker"
+
+priv const CLEANUP: str =
+r#"set -e
+cloud-init clean --logs --configs network
+rm -f /home/*/.local/share/docker/engine-id /etc/ssh/ssh_host_*
+truncate -s 0 /etc/machine-id
+sync"#
+
+priv fn image_path() -> str needs { std.sys.Env } fails { HomeUnset } {
+    std.path.join(runb_home()?, "images/docker-$VERSION.img")
+}
+
+priv fn image_args() -> Vec<str>
+    needs { std.sys.Env, std.sys.Fs }
+    fails { std.sys.IoError, HomeUnset }
+{
+    let path = image_path()?
+    if !std.sys.Fs.exists(path)? {
+        return []
+    }
+    let location = std.json.encode(path)
+    ["--set", ".images=[{\"location\":$location}]"]
+}
+
+priv fn build_image(name: str) -> bool
+    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
+{
+    let builder = builder_of(name)
+    delete_builder(name)?
+    std.sys.Stdio.write_out("building the docker image, this happens once\n")?
+    let create: Vec<str> =
+        ["start", "--tty=false", "--mount-none", "--name=$builder", TEMPLATE.clone()]
+    attached(limactl(move create)?)?
+    let clean: Vec<str> = ["shell", "--workdir=/", builder.clone(), "sudo", "sh", "-c", CLEANUP]
+    attached(limactl(move clean)?)?
+    attached(limactl(["stop", builder.clone()])?)?
+    if stop_timed_out(builder)? {
+        std.sys.Stdio.eprintln("runb: the builder did not shut down cleanly, image not saved")
+        return false
+    }
+    std.sys.Fs.make_dir_all(std.path.join(runb_home()?, "images"))?
+    std.sys.Fs.rename(std.path.join(lima_home()?, "$builder/disk"), image_path()?)?
+    delete_builder(name)?
+    true
+}
+
+priv fn builder_of(name: str) -> str {
+    "$name-image"
+}
+
+priv fn delete_builder(name: str)
+    needs { std.sys.Env, std.sys.Process }
+    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
+{
+    let builder = builder_of(name)
+    if status_of(builder)? != "not created" {
+        attached(limactl(["delete", "--force", builder.clone()])?)?
+    }
+}
+
+priv fn stop_timed_out(instance: str) -> bool
+    needs { std.sys.Env, std.sys.Fs }
+    fails { HomeUnset }
+{
+    let path = std.path.join(lima_home()?, "$instance/ha.stderr.log")
+    let log = std.sys.Fs.read_text(path) ?? ""
+    log.contains("vz timeout while waiting for stop status")
+}

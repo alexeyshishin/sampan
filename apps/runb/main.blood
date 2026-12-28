@@ -8,7 +8,7 @@ pub fn version_line() -> str {
 }
 
 pub fn main() -> u8
-    needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
+    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
     match std.sys.Env.arg(0) {

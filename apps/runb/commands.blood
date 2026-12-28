@@ -1,7 +1,7 @@
 namespace runb
 
 priv fn start(name: str, words: Vec<str>) -> u8
-    needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
+    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
     let .Some(mounts) = mount_specs(words) else {
@@ -10,7 +10,16 @@ priv fn start(name: str, words: Vec<str>) -> u8
     }
     let status = status_of(name)?
     if status != "running" {
-        attached(limactl(start_args(name, status, mounts))?)?
+        let args = start_args(name, status, mounts)
+        if status == "not created" {
+            if image_args()?.is_empty() && !build_image(name)? {
+                return 1
+            }
+            for arg in image_args()? {
+                args.push(arg.clone())
+            }
+        }
+        attached(limactl(move args)?)?
     } else if mounts.is_empty() {
         std.sys.Stdio.write_out("already running\n")?
     } else {
@@ -49,7 +58,7 @@ priv fn start_args(name: str, status: str, mounts: Vec<str>) -> Vec<str> {
             args.push("--mount-none")
         }
         args.push("--name=$name")
-        args.push("template:docker")
+        args.push(TEMPLATE.clone())
     } else {
         args.push(name.clone())
     }
@@ -60,6 +69,7 @@ priv fn delete(name: str)
     needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
+    delete_builder(name)?
     if status_of(name)? == "not created" {
         std.sys.Stdio.write_out("not created\n")?
     } else {
