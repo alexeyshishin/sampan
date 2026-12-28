@@ -1,6 +1,6 @@
 namespace runb
 
-priv const TEMPLATE: str = "template:docker"
+priv const TEMPLATE: str = "template:docker-rootful"
 
 @derive(std.Json)
 priv struct Instance {

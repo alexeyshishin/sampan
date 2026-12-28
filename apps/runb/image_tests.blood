@@ -1,6 +1,6 @@
 namespace runb
 
-priv const IMAGE: str = "/runb/images/docker-0.1.0.img"
+priv const IMAGE: str = "/runb/images/docker-$IMAGE_VERSION.img"
 
 test "the first start saves the cleaned disk of the builder and boots from it" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
@@ -10,7 +10,7 @@ test "the first start saves the cleaned disk of the builder and boots from it" {
         assert status_of(builder_of(vm))? is .Missing
         assert status_of(vm)? is .Running
         let boot = ".images=[{\"location\":\"$IMAGE\"}]"
-        let create = "$LIMA start --tty=false --mount-none --name=runb template:docker --set $boot"
+        let create = "$CREATE --set $boot"
         assert transcript()?.contains(create)
     }
 }

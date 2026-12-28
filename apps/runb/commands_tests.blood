@@ -1,16 +1,17 @@
 namespace runb
 
 priv const SOCKET: str = "host=unix:///runb/_lima/runb/sock/docker.sock"
+priv const CREATE: str = "$LIMA start --tty=false --mount-none --name=runb template:docker-rootful"
 
 test "start creates a missing instance from the template and adds a docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
         std.sys.Fs.make_dir_all("/runb/images")?
         std.sys.write_text("/runb/images/docker-$IMAGE_VERSION.img", "")?
-        let images = r#".images=[{"location":"/runb/images/docker-0.1.0.img"}]"#
+        let images = ".images=[{\"location\":\"/runb/images/docker-$IMAGE_VERSION.img\"}]"
         assert start(vm, [])? == 0
         assert transcript()? == [
-            "$LIMA start --tty=false --mount-none --name=runb template:docker --set $images",
+            "$CREATE --set $images",
             "docker context create runb --docker $SOCKET",
         ]
     }
@@ -126,7 +127,7 @@ test "only the named folders are mounted into a new instance" {
         "--mount-only",
         "/data",
         "--name=runb",
-        "template:docker",
+        "template:docker-rootful",
     ]
 }
 

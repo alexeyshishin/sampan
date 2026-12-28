@@ -3,7 +3,7 @@ namespace runb
 priv const CLEANUP: str =
 r#"set -e
 cloud-init clean --logs --configs network
-rm -f /home/*/.local/share/docker/engine-id /etc/ssh/ssh_host_*
+rm -f /var/lib/docker/engine-id /etc/ssh/ssh_host_*
 truncate -s 0 /etc/machine-id
 sync"#
 
