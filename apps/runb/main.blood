@@ -9,20 +9,33 @@ pub fn version_line() -> str {
 
 pub fn main() -> u8
     needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
-    match std.sys.Env.arg(0) {
-        .None => std.sys.Stdio.write_out(version_line())?,
-        .Some(word) => match word {
-            "status" => std.sys.Stdio.write_out("${status_of(INSTANCE)?}\n")?,
-            "start" => return start(INSTANCE, rest_words())?,
-            "stop" => stop(INSTANCE)?,
-            "delete" => delete(INSTANCE)?,
-            "ssh" => return ssh(INSTANCE, rest_words())?,
-            _ => {
-                std.sys.Stdio.eprintln("runb: unknown command $word")
-                return 1
-            },
+    let problem = try { return run()? } catch {
+        std.sys.IoError { kind, path } => io_error_text(kind, path),
+        failure => failure_text(failure),
+    }
+    std.sys.Stdio.eprintln("runb: $problem")
+    1
+}
+
+priv fn run() -> u8
+    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    let .Some(word) = std.sys.Env.arg(0) else {
+        std.sys.Stdio.write_out(version_line())?
+        return 0
+    }
+    let vm = Vm { home: runb_home()?, name: INSTANCE.clone() }
+    match word {
+        "status" => std.sys.Stdio.write_out("${status_text(status_of(vm)?)}\n")?,
+        "start" => return start(vm, rest_words())?,
+        "stop" => stop(vm)?,
+        "delete" => delete(vm)?,
+        "ssh" => return ssh(vm, rest_words())?,
+        _ => {
+            std.sys.Stdio.eprintln("runb: unknown command $word")
+            return 1
         },
     }
     0

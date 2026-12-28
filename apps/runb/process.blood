@@ -1,0 +1,55 @@
+namespace runb
+
+priv fn captured(tool: str, command: std.sys.Command) -> str
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    let output = run_tool(tool, command)?
+    match output.status {
+        .Code { code: 0 } => output.stdout,
+        .Code { code: 127 } => fail .ToolMissing { tool: tool.clone() },
+        _ => fail .ToolFailed { tool: tool.clone(), details: output.stderr.trim() },
+    }
+}
+
+priv fn attached(tool: str, move command: std.sys.Command)
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    command.stdout = std.sys.Stream.Inherit
+    command.stderr = std.sys.Stream.Inherit
+    match run_tool(tool, command)?.status {
+        .Code { code: 0 } => {},
+        .Code { code } => fail .ToolFailed { tool: tool.clone(), details: "exit code $code" },
+        .Signal { number } => fail .ToolFailed { tool: tool.clone(), details: "signal $number" },
+        .Unknown => fail .ToolFailed { tool: tool.clone(), details: "unknown exit status" },
+    }
+}
+
+priv fn interactive(move command: std.sys.Command) -> u8
+    needs { std.sys.Process }
+    fails { std.sys.IoError }
+{
+    let streams = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Inherit,
+        stdout: std.sys.Stream.Inherit,
+        stderr: std.sys.Stream.Inherit,
+        own_group: false,
+        reset_sigpipe: false,
+    }
+    let child = std.sys.spawn_io(command, streams)?
+    match std.sys.IoChild.wait(move child)? {
+        .Code { code } => code,
+        .Signal { .. } | .Unknown => 1,
+    }
+}
+
+priv fn run_tool(tool: str, command: std.sys.Command) -> std.sys.Output
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    try { std.sys.Process.run_status(command)? } catch {
+        std.sys.IoError { kind: .NotFound, .. } => fail .ToolMissing { tool: tool.clone() },
+        _ => ?,
+    }
+}

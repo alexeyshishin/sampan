@@ -1,0 +1,35 @@
+namespace runb
+
+priv enum Failure {
+    HomeUnset,
+    ToolMissing { tool: str },
+    ToolFailed { tool: str, details: str },
+    BadListing,
+    UncleanStop,
+}
+
+priv fn failure_text(failure: Failure) -> str {
+    match failure {
+        .HomeUnset => "set HOME or RUNB_HOME",
+        .ToolMissing { tool } => "$tool not found, install it and check PATH",
+        .ToolFailed { tool, details } => "$tool failed: $details",
+        .BadListing => "cannot read the output of limactl list",
+        .UncleanStop => "the image builder did not shut down cleanly, image not saved",
+    }
+}
+
+priv fn io_error_text(kind: std.sys.IoKind, path: str) -> str {
+    let reason = match kind {
+        .NotFound => "not found",
+        .Denied | .NotPermitted => "permission denied",
+        .Exists => "already exists",
+        .NotDir => "not a directory",
+        .IsDir => "is a directory",
+        .NotEmpty => "directory not empty",
+        .Invalid => "invalid argument",
+        .TimedOut => "timed out",
+        .BrokenPipe | .UnexpectedEof | .WouldBlock => "input or output was cut off",
+        .Other { code } => "system error $code",
+    }
+    if path.is_empty() { reason } else { "$path: $reason" }
+}

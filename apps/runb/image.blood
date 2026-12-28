@@ -1,7 +1,5 @@
 namespace runb
 
-priv const TEMPLATE: str = "template:docker"
-
 priv const CLEANUP: str =
 r#"set -e
 cloud-init clean --logs --configs network
@@ -9,64 +7,66 @@ rm -f /home/*/.local/share/docker/engine-id /etc/ssh/ssh_host_*
 truncate -s 0 /etc/machine-id
 sync"#
 
-priv fn image_path() -> str needs { std.sys.Env } fails { HomeUnset } {
-    std.path.join(runb_home()?, "images/docker-$VERSION.img")
-}
+priv const VZ_KILLED: str = "vz timeout while waiting for stop status"
+priv const QEMU_KILLED: str = "forcibly killing QEMU"
 
-priv fn image_args() -> Vec<str>
-    needs { std.sys.Env, std.sys.Fs }
-    fails { std.sys.IoError, HomeUnset }
+priv fn ensure_image(vm: Vm) -> str
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
 {
-    let path = image_path()?
+    let path = image_path(vm.home)
     if !std.sys.Fs.exists(path)? {
-        return []
+        build_image(vm, path)?
     }
-    let location = std.json.encode(path)
-    ["--set", ".images=[{\"location\":$location}]"]
+    path
 }
 
-priv fn build_image(name: str) -> bool
-    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
+priv fn build_image(vm: Vm, path: str)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
 {
-    let builder = builder_of(name)
-    delete_builder(name)?
+    delete_builder(vm)?
     std.sys.Stdio.write_out("building the docker image, this happens once\n")?
-    let create: Vec<str> =
-        ["start", "--tty=false", "--mount-none", "--name=$builder", TEMPLATE.clone()]
-    attached(limactl(move create)?)?
-    let clean: Vec<str> = ["shell", "--workdir=/", builder.clone(), "sudo", "sh", "-c", CLEANUP]
-    attached(limactl(move clean)?)?
-    attached(limactl(["stop", builder.clone()])?)?
-    if stop_timed_out(builder)? {
-        std.sys.Stdio.eprintln("runb: the builder did not shut down cleanly, image not saved")
+    let builder = builder_of(vm)
+    errdefer discard_builder(vm)
+    create(builder, VmSpec { mounts: [], image: .None })?
+    run_as_root(builder, CLEANUP)?
+    shutdown(builder)?
+    if !stopped_cleanly(builder)? {
+        fail .UncleanStop
+    }
+    std.sys.Fs.make_dir_all(images_dir(vm.home))?
+    std.sys.Fs.rename(vm_file(builder, "disk"), path)?
+    destroy(builder)?
+}
+
+priv fn builder_of(vm: Vm) -> Vm {
+    Vm { home: vm.home.clone(), name: "${vm.name}-image" }
+}
+
+priv fn delete_builder(vm: Vm) needs { std.sys.Process } fails { std.sys.IoError, Failure } {
+    let builder = builder_of(vm)
+    if !(status_of(builder)? is .Missing) {
+        destroy(builder)?
+    }
+}
+
+priv fn discard_builder(vm: Vm) needs { std.sys.Process, std.sys.Stdio } {
+    try { delete_builder(vm)? } catch {
+        _ => std.sys.Stdio.eprintln("runb: the image builder VM is left, run runb stop"),
+    }
+}
+
+priv fn stopped_cleanly(vm: Vm) -> bool
+    needs { std.sys.Fs, std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    if !(status_of(vm)? is .Stopped) {
         return false
     }
-    std.sys.Fs.make_dir_all(std.path.join(runb_home()?, "images"))?
-    std.sys.Fs.rename(std.path.join(lima_home()?, "$builder/disk"), image_path()?)?
-    delete_builder(name)?
-    true
-}
-
-priv fn builder_of(name: str) -> str {
-    "$name-image"
-}
-
-priv fn delete_builder(name: str)
-    needs { std.sys.Env, std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
-{
-    let builder = builder_of(name)
-    if status_of(builder)? != "not created" {
-        attached(limactl(["delete", "--force", builder.clone()])?)?
+    let log: Option<str> = try std.sys.Fs.read_text(vm_file(vm, "ha.stderr.log"))
+    match log {
+        .Some(text) => !text.contains(VZ_KILLED) && !text.contains(QEMU_KILLED),
+        .None => false,
     }
-}
-
-priv fn stop_timed_out(instance: str) -> bool
-    needs { std.sys.Env, std.sys.Fs }
-    fails { HomeUnset }
-{
-    let path = std.path.join(lima_home()?, "$instance/ha.stderr.log")
-    let log = std.sys.Fs.read_text(path) ?? ""
-    log.contains("vz timeout while waiting for stop status")
 }

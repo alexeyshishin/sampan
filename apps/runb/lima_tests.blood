@@ -4,28 +4,28 @@ test "the status is taken from the line of the named instance" {
     let listing =
     r#"{"name":"other","status":"Running","cpus":4}
     {"name":"runb","status":"Stopped","cpus":2} "#
-    assert listed_status(listing, "runb")? == "stopped"
+    assert listed_status(listing, "runb")? is .Stopped
 }
 
 test "an instance missing from the listing is not created" {
     let listing = r#"{"name":"runb-old","status":"Running"}"#
-    assert listed_status(listing, "runb")? == "not created"
-    assert listed_status("", "runb")? == "not created"
+    assert listed_status(listing, "runb")? is .Missing
+    assert listed_status("", "runb")? is .Missing
 }
 
 test "RUNB_HOME moves the lima home away from the user's one" {
     provide { std.sys.Env.Test } {
         std.sys.Env.Test.set("HOME", "/home/ada")
         std.sys.Env.Test.set("LIMA_HOME", "/home/ada/.lima")
-        assert lima_home()? == "/home/ada/.runb/_lima"
+        assert lima_home(runb_home()?) == "/home/ada/.runb/_lima"
         std.sys.Env.Test.set("RUNB_HOME", "/tmp/runb")
-        assert lima_home()? == "/tmp/runb/_lima"
+        assert lima_home(runb_home()?) == "/tmp/runb/_lima"
     }
 }
 
 test "without HOME or RUNB_HOME there is no lima home" {
     provide { std.sys.Env.Test } {
-        let outcome = try lima_home()
+        let outcome = try runb_home()
         assert outcome.is_err()
     }
 }

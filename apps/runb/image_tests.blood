@@ -1,0 +1,68 @@
+namespace runb
+
+priv const IMAGE: str = "/runb/images/docker-0.1.0.img"
+
+test "the first start saves the cleaned disk of the builder and boots from it" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        assert start(vm, [])? == 0
+        assert std.sys.Fs.read_text(IMAGE)? == "started,cleaned,stopped"
+        assert status_of(builder_of(vm))? is .Missing
+        assert status_of(vm)? is .Running
+        let boot = ".images=[{\"location\":\"$IMAGE\"}]"
+        let create = "$LIMA start --tty=false --mount-none --name=runb template:docker --set $boot"
+        assert transcript()?.contains(create)
+    }
+}
+
+test "a failed cleanup leaves no builder, no image and no instance" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        std.sys.write_text("/fake/failure", "sudo sh -c")?
+        let outcome: Option<u8> = try start(vm, [])
+        assert outcome.is_none()
+        assert_nothing_left(vm)?
+    }
+}
+
+test "the disk of a killed builder does not become the image" {
+    for line in ["vz timeout while waiting for stop status", "forcibly killing QEMU"] {
+        provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+            let vm = given_host("", "default\n")?
+            std.sys.write_text("/fake/stop_log", "{\"level\":\"warning\",\"msg\":\"$line\"}")?
+            assert reports_unclean_stop(vm)?
+            assert_nothing_left(vm)?
+        }
+    }
+}
+
+test "without a shutdown log the disk does not become the image" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        std.sys.Fs.remove("/fake/stop_log")?
+        assert reports_unclean_stop(vm)?
+        assert_nothing_left(vm)?
+    }
+}
+
+priv fn reports_unclean_stop(vm: Vm) -> bool
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    try {
+        let _ = start(vm, [])?
+        false
+    } catch {
+        Failure.UncleanStop => true,
+        _ => ?,
+    }
+}
+
+priv fn assert_nothing_left(vm: Vm)
+    needs { std.sys.Fs, std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    assert status_of(builder_of(vm))? is .Missing
+    assert status_of(vm)? is .Missing
+    assert !std.sys.Fs.exists(IMAGE)?
+}

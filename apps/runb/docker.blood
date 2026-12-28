@@ -1,26 +1,46 @@
 namespace runb
 
-priv fn save_docker_context(name: str, socket: str)
-    needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero }
-{
-    let verb = if has_docker_context(name)? { "update" } else { "create" }
-    let _ = docker(["context", verb, name.clone(), "--docker", "host=unix://$socket"])?
+priv fn require_docker() needs { std.sys.Process } fails { std.sys.IoError, Failure } {
+    let _ = docker_contexts()?
 }
 
-priv fn has_docker_context(name: str) -> bool
+priv fn save_docker_context(vm: Vm)
     needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero }
+    fails { std.sys.IoError, Failure }
 {
-    let names = docker(["context", "ls", "--format", "{{.Name}}"])?.stdout
-    names.lines().contains(name)
+    let verb = if docker_contexts()?.contains(vm.name) { "update" } else { "create" }
+    let host = "host=unix://${docker_socket(vm)}"
+    let _ = docker(["context", verb, vm.name.clone(), "--docker", host])?
 }
 
-priv fn docker(move args: Vec<str>) -> std.sys.Output
+priv fn delete_docker_context(name: str)
+    needs { std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    let contexts = try { docker_contexts()? } catch {
+        Failure.ToolMissing { .. } => {
+            std.sys.Stdio.eprintln("runb: docker not found, docker context $name was not removed")
+            return
+        },
+        _ => ?,
+    }
+    if contexts.contains(name) {
+        let _ = docker(["context", "rm", "--force", name.clone()])?
+    }
+}
+
+priv fn docker_contexts() -> Vec<str>
     needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero }
+    fails { std.sys.IoError, Failure }
+{
+    docker(["context", "ls", "--format", "{{.Name}}"])?.lines()
+}
+
+priv fn docker(move args: Vec<str>) -> str
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
 {
     let command = std.sys.command("docker")
     command.args = move args
-    std.sys.Process.run(command)?
+    captured("docker", command)?
 }

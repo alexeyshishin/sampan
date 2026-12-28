@@ -1,85 +1,148 @@
 namespace runb
 
+priv const TEMPLATE: str = "template:docker"
+
 @derive(std.Json)
 priv struct Instance {
     priv name: str,
     priv status: str,
 }
 
-@derive(Copy)
-priv struct HomeUnset {}
-
-priv fn attached(move command: std.sys.Command)
-    needs { std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero }
-{
-    command.stdout = std.sys.Stream.Inherit
-    command.stderr = std.sys.Stream.Inherit
-    let _ = std.sys.Process.run(command)?
+priv enum VmStatus {
+    Missing,
+    Running,
+    Stopped,
+    Other { label: str },
 }
 
-priv fn interactive(move command: std.sys.Command) -> u8
+priv struct VmSpec {
+    priv mounts: Vec<str>,
+    priv image: Option<str>,
+}
+
+priv fn status_of(vm: Vm) -> VmStatus
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    let listing = captured("limactl", limactl(vm.home, ["list", "--json"]))?
+    try { listed_status(listing, vm.name)? } catch {
+        std.json.Bad { .. } => fail .BadListing,
+    }
+}
+
+priv fn listed_status(listing: str, name: str) -> VmStatus fails { std.json.Bad } {
+    for line in listing.lines() {
+        let instance = std.json.decode<Instance>(line)?
+        if instance.name == name {
+            return parsed_status(instance.status)
+        }
+    }
+    .Missing
+}
+
+priv fn parsed_status(status: str) -> VmStatus {
+    let label = std.text.ascii_lower_str(status)
+    match label {
+        "running" => .Running,
+        "stopped" => .Stopped,
+        _ => .Other { label },
+    }
+}
+
+priv fn status_text(status: VmStatus) -> str {
+    match status {
+        .Missing => "not created",
+        .Running => "running",
+        .Stopped => "stopped",
+        .Other { label } => label.clone(),
+    }
+}
+
+priv fn create(vm: Vm, spec: VmSpec)
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    attached("limactl", limactl(vm.home, create_args(vm.name, spec)))?
+}
+
+priv fn boot(vm: Vm, mounts: Vec<str>)
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    attached("limactl", limactl(vm.home, boot_args(vm.name, mounts)))?
+}
+
+priv fn shutdown(vm: Vm) needs { std.sys.Process } fails { std.sys.IoError, Failure } {
+    attached("limactl", limactl(vm.home, ["stop", vm.name.clone()]))?
+}
+
+priv fn destroy(vm: Vm) needs { std.sys.Process } fails { std.sys.IoError, Failure } {
+    attached("limactl", limactl(vm.home, ["delete", "--force", vm.name.clone()]))?
+}
+
+priv fn run_as_root(vm: Vm, script: str)
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    let args: Vec<str> =
+        ["shell", "--workdir=/", vm.name.clone(), "sudo", "sh", "-c", script.clone()]
+    attached("limactl", limactl(vm.home, move args))?
+}
+
+priv fn open_shell(vm: Vm, words: Vec<str>) -> u8
     needs { std.sys.Process }
     fails { std.sys.IoError }
 {
-    let streams = std.sys.SpawnOptions {
-        stdin: std.sys.StdinMode.Inherit,
-        stdout: std.sys.Stream.Inherit,
-        stderr: std.sys.Stream.Inherit,
-        own_group: false,
-        reset_sigpipe: false,
+    interactive(limactl(vm.home, shell_args(vm.name, words)))?
+}
+
+priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
+    let args: Vec<str> = ["start", "--tty=false"]
+    if spec.mounts.is_empty() {
+        args.push("--mount-none")
     }
-    let child = std.sys.spawn_io(command, streams)?
-    match std.sys.IoChild.wait(move child)? {
-        .Code { code } => code,
-        .Signal { .. } | .Unknown => 1,
+    push_mounts(mut args, spec.mounts)
+    args.push("--name=$name")
+    args.push(TEMPLATE.clone())
+    if spec.image is .Some(path) {
+        let location = std.json.encode(path)
+        args.push("--set")
+        args.push(".images=[{\"location\":$location}]")
+    }
+    args
+}
+
+priv fn boot_args(name: str, mounts: Vec<str>) -> Vec<str> {
+    let args: Vec<str> = ["start", "--tty=false"]
+    push_mounts(mut args, mounts)
+    args.push(name.clone())
+    args
+}
+
+priv fn push_mounts(mut args: Vec<str>, mounts: Vec<str>) {
+    for mount in mounts {
+        args.push("--mount-only")
+        args.push(mount.clone())
     }
 }
 
-priv fn limactl(move args: Vec<str>) -> std.sys.Command
-    needs { std.sys.Env }
-    fails { HomeUnset }
-{
+priv fn shell_args(name: str, words: Vec<str>) -> Vec<str> {
+    let args: Vec<str> = ["shell", name.clone()]
+    let leading = true
+    for word in words {
+        if !(leading && word == "--") {
+            args.push(word.clone())
+        }
+        leading = false
+    }
+    args
+}
+
+priv fn limactl(home: str, move args: Vec<str>) -> std.sys.Command {
     let command = std.sys.command("env")
-    command.args = ["LIMA_HOME=${lima_home()?}", "limactl"]
+    command.args = ["LIMA_HOME=${lima_home(home)}", "limactl"]
     for arg in move args {
         command.args.push(arg)
     }
     command
-}
-
-priv fn runb_home() -> str needs { std.sys.Env } fails { HomeUnset } {
-    if std.sys.Env.var("RUNB_HOME") is .Some(custom) {
-        return custom
-    }
-    let .Some(home) = std.sys.Env.var("HOME") else {
-        fail HomeUnset {}
-    }
-    std.path.join(home, ".runb")
-}
-
-priv fn lima_home() -> str needs { std.sys.Env } fails { HomeUnset } {
-    std.path.join(runb_home()?, "_lima")
-}
-
-priv fn docker_socket(name: str) -> str needs { std.sys.Env } fails { HomeUnset } {
-    std.path.join(lima_home()?, "$name/sock/docker.sock")
-}
-
-priv fn status_of(name: str) -> str
-    needs { std.sys.Env, std.sys.Process }
-    fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
-{
-    let output = std.sys.Process.run(limactl(["list", "--json"])?)?
-    listed_status(output.stdout, name)?
-}
-
-priv fn listed_status(listing: str, name: str) -> str fails { std.json.Bad } {
-    for line in listing.lines() {
-        let instance = std.json.decode<Instance>(line)?
-        if instance.name == name {
-            return std.text.ascii_lower_str(instance.status)
-        }
-    }
-    "not created"
 }
