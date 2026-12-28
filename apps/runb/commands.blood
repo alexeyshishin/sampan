@@ -1,23 +1,59 @@
 namespace runb
 
-priv fn start(name: str)
+priv fn start(name: str, words: Vec<str>) -> u8
     needs { std.sys.Env, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, std.sys.Nonzero, std.json.Bad, HomeUnset }
 {
+    let .Some(mounts) = mount_specs(words) else {
+        std.sys.Stdio.eprintln("runb: usage: runb start [--mount PATH[:w]]...")
+        return 1
+    }
     let status = status_of(name)?
-    if status == "running" {
+    if status != "running" {
+        attached(limactl(start_args(name, status, mounts))?)?
+    } else if mounts.is_empty() {
         std.sys.Stdio.write_out("already running\n")?
     } else {
-        let args: Vec<str> = ["start", "--tty=false"]
-        if status == "not created" {
-            args.push("--name=$name")
-            args.push("template:docker")
-        } else {
-            args.push(name.clone())
-        }
-        attached(limactl(move args)?)?
+        std.sys.Stdio.eprintln("runb: stop the VM before changing mounts")
+        return 1
     }
     save_docker_context(name, docker_socket(name)?)?
+    0
+}
+
+priv fn mount_specs(words: Vec<str>) -> Option<Vec<str>> {
+    let specs: Vec<str> = []
+    let expects_path = false
+    for word in words {
+        if expects_path {
+            specs.push(word.clone())
+        } else if word != "--mount" {
+            return .None
+        }
+        expects_path = !expects_path
+    }
+    if expects_path {
+        return .None
+    }
+    .Some(specs)
+}
+
+priv fn start_args(name: str, status: str, mounts: Vec<str>) -> Vec<str> {
+    let args: Vec<str> = ["start", "--tty=false"]
+    for mount in mounts {
+        args.push("--mount-only")
+        args.push(mount.clone())
+    }
+    if status == "not created" {
+        if mounts.is_empty() {
+            args.push("--mount-none")
+        }
+        args.push("--name=$name")
+        args.push("template:docker")
+    } else {
+        args.push(name.clone())
+    }
+    args
 }
 
 priv fn delete(name: str)

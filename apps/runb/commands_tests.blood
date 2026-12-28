@@ -65,9 +65,9 @@ priv fn transcript() -> Vec<str>
 test "start creates a missing instance from the template and adds a docker context" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         given_host("", "default\n")?
-        start("runb")?
+        assert start("runb", [])? == 0
         assert transcript()? == [
-            "$LIMA start --tty=false --name=runb template:docker",
+            "$LIMA start --tty=false --mount-none --name=runb template:docker",
             "docker context create runb --docker $SOCKET",
         ]
     }
@@ -76,7 +76,7 @@ test "start creates a missing instance from the template and adds a docker conte
 test "start boots a stopped instance by name and updates its docker context" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         given_host(STOPPED, "default\nrunb\n")?
-        start("runb")?
+        assert start("runb", [])? == 0
         assert transcript()? == [
             "$LIMA start --tty=false runb",
             "docker context update runb --docker $SOCKET",
@@ -87,7 +87,7 @@ test "start boots a stopped instance by name and updates its docker context" {
 test "start leaves a running instance alone but still saves the docker context" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         given_host(RUNNING, "default\n")?
-        start("runb")?
+        assert start("runb", [])? == 0
         assert transcript()? == [
             "already running",
             "docker context create runb --docker $SOCKET",
@@ -99,7 +99,7 @@ test "a failed boot saves no docker context" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         given_host(STOPPED, "default\n")?
         std.sys.write_text("/fake/failure", "limactl start")?
-        let outcome: Option<()> = try start("runb")
+        let outcome: Option<u8> = try start("runb", [])
         assert outcome.is_none()
         assert transcript()? == ["$LIMA start --tty=false runb"]
     }
@@ -162,4 +162,36 @@ test "ssh into a stopped instance fails without running a shell" {
         assert std.sys.Stdio.Capture.stderr_text()? == "runb: not running\n"
         assert transcript()?.is_empty()
     }
+}
+
+test "only the named folders are mounted into a new instance" {
+    let args = start_args("runb", "not created", ["/work/app:w", "/data"])
+    assert args == [
+        "start",
+        "--tty=false",
+        "--mount-only",
+        "/work/app:w",
+        "--mount-only",
+        "/data",
+        "--name=runb",
+        "template:docker",
+    ]
+}
+
+test "a stopped instance keeps its mounts unless new ones are named" {
+    assert start_args("runb", "stopped", []) == ["start", "--tty=false", "runb"]
+}
+
+test "start refuses to change the mounts of a running instance" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        given_host(RUNNING, "default\n")?
+        assert start("runb", ["--mount", "/data"])? == 1
+        assert transcript()?.is_empty()
+    }
+}
+
+test "start rejects words that are not mounts" {
+    assert mount_specs(["--mount", "/data"]) is .Some(_)
+    assert mount_specs(["--mount"]) is .None
+    assert mount_specs(["--cpu", "4"]) is .None
 }
