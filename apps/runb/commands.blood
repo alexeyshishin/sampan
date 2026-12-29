@@ -1,23 +1,41 @@
 namespace runb
 
+priv const START_USAGE: str =
+    "runb: usage: runb start [--runtime docker|containerd] [--mount PATH[:w]]..."
+
+priv struct StartOptions {
+    priv runtime: Option<Runtime>,
+    priv mounts: Vec<str>,
+}
+
 priv fn start(vm: Vm, words: Vec<str>) -> u8
     needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
-    let .Some(mounts) = mount_specs(words) else {
-        std.sys.Stdio.eprintln("runb: usage: runb start [--mount PATH[:w]]...")
+    let .Some(options) = start_options(words) else {
+        std.sys.Stdio.eprintln(START_USAGE)
         return 1
     }
     let found = instance_of(vm)?
-    let runtime = runtime_of(found)
+    let status = vm_status(found)
+    let runtime = match status {
+        .Missing => options.runtime ?? .Docker,
+        _ => runtime_of(found),
+    }
+    if status is .Running | .Stopped && differs(options.runtime, runtime) {
+        let actual = runtime_name(runtime)
+        std.sys.Stdio.eprintln("runb: the VM runs $actual, delete it to change the runtime")
+        return 1
+    }
     if runtime == .Docker {
         require_docker()?
     }
-    match vm_status(found) {
-        .Missing => create_from_image(vm, mounts)?,
+    let mounts = options.mounts.clone()
+    match status {
+        .Missing => create_with(vm, runtime, mounts)?,
         .Stopped => if never_downloaded(vm)? {
             destroy(vm)?
-            create_from_image(vm, mounts)?
+            create_with(vm, runtime, mounts)?
         } else {
             boot(vm, mounts)?
         },
@@ -38,21 +56,68 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
     0
 }
 
-priv fn mount_specs(words: Vec<str>) -> Option<Vec<str>> {
-    let specs: Vec<str> = []
-    let expects_path = false
+priv fn create_with(vm: Vm, runtime: Runtime, mounts: Vec<str>)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    match runtime {
+        .Docker => create_from_image(vm, mounts)?,
+        .Containerd => {
+            let spec = VmSpec { mounts: mounts.clone(), image: .Template, runtime: .Containerd }
+            create(vm, spec)?
+        },
+    }
+}
+
+priv fn start_options(words: Vec<str>) -> Option<StartOptions> {
+    let runtime: Option<Runtime> = .None
+    let mounts: Vec<str> = []
+    let flag = ""
     for word in words {
-        if expects_path {
-            specs.push(word.clone())
-        } else if word != "--mount" {
+        if flag == "--mount" {
+            mounts.push(word.clone())
+            flag = ""
+        } else if flag == "--runtime" {
+            if runtime is .Some(_) {
+                return .None
+            }
+            let .Some(parsed) = parsed_runtime(word) else {
+                return .None
+            }
+            runtime = .Some(parsed)
+            flag = ""
+        } else if word == "--mount" || word == "--runtime" {
+            flag = word.clone()
+        } else {
             return .None
         }
-        expects_path = !expects_path
     }
-    if expects_path {
+    if !flag.is_empty() {
         return .None
     }
-    .Some(specs)
+    .Some(StartOptions { runtime, mounts })
+}
+
+priv fn parsed_runtime(word: str) -> Option<Runtime> {
+    match word {
+        "docker" => .Some(.Docker),
+        "containerd" => .Some(.Containerd),
+        _ => .None,
+    }
+}
+
+priv fn runtime_name(runtime: Runtime) -> str {
+    match runtime {
+        .Docker => "docker",
+        .Containerd => "containerd",
+    }
+}
+
+priv fn differs(wanted: Option<Runtime>, actual: Runtime) -> bool {
+    match wanted {
+        .Some(runtime) => runtime != actual,
+        .None => false,
+    }
 }
 
 priv fn delete(vm: Vm)

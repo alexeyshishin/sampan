@@ -9,6 +9,12 @@ priv const CREATE: str = "$LIMA start --tty=false --mount-none --name=runb templ
 priv const CHOWN: str = r#"chown \"{{.User}}\" /run/docker.sock"#
 priv const OWN_SOCKET: str =
     ".provision += [{\"mode\":\"system\",\"script\":\"#!/bin/sh\\n$CHOWN\\n\"}]"
+priv const PROBE_MODE: str = "\"mode\":\"readiness\""
+priv const PROBE_SCRIPT: str = "\"script\":\"#!/bin/sh\\nsudo nerdctl info >/dev/null\\n\""
+priv const PROBE: str = ".probes += [{$PROBE_MODE,$PROBE_SCRIPT,\"hint\":\"containerd\"}]"
+priv const NERDCTL: str = "--containerd=system template:ubuntu-lts"
+priv const CREATE_CONTAINERD: str =
+    "$LIMA start --tty=false --mount-none --name=runb $NERDCTL --set $PROBE"
 priv const RELEASE: str = "https://github.com/alexeyshishin/runb/releases/download/image/v"
 priv const QCOW2: str = "$RELEASE$IMAGE_VERSION/runb-docker-$IMAGE_VERSION-arm64.qcow2"
 priv const SUM_HEAD: str =
@@ -174,6 +180,35 @@ test "a containerd VM is started and deleted without calling docker" {
     }
 }
 
+test "start creates a containerd VM without calling docker" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        std.sys.write_text("/fake/failure", "docker context")?
+        assert start(vm, ["--runtime", "containerd"])? == 0
+        assert transcript()? == [CREATE_CONTAINERD.clone()]
+    }
+}
+
+test "a containerd VM that never got its image is recreated as containerd" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host(CONTAINERD, "default\n")?
+        assert start(vm, [])? == 0
+        assert transcript()? == ["$LIMA delete --force runb", CREATE_CONTAINERD.clone()]
+    }
+}
+
+test "a runtime other than the VM's is refused before anything changes" {
+    for listing in [CONTAINERD.clone(), STOPPED.clone(), RUNNING.clone()] {
+        provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+            let vm = given_host(listing, "default\n")?
+            given_disk()?
+            let other = if listing == CONTAINERD { "docker" } else { "containerd" }
+            assert start(vm, ["--runtime", other.clone()])? == 1
+            assert transcript()?.is_empty()
+        }
+    }
+}
+
 test "ssh passes the command through and drops only the leading separator" {
     let args = shell_args("runb", ["--", "git", "log", "--", "file"])
     assert args == ["shell", "runb", "git", "log", "--", "file"]
@@ -216,10 +251,13 @@ test "start refuses to change the mounts of a running instance" {
     }
 }
 
-test "start rejects words that are not mounts" {
-    assert mount_specs(["--mount", "/data"]) is .Some(_)
-    assert mount_specs(["--mount"]) is .None
-    assert mount_specs(["--cpu", "4"]) is .None
+test "start accepts mounts and one known runtime" {
+    assert start_options(["--mount", "/data", "--runtime", "containerd"]) is .Some(_)
+    assert start_options(["--mount"]) is .None
+    assert start_options(["--runtime"]) is .None
+    assert start_options(["--runtime", "podman"]) is .None
+    assert start_options(["--runtime", "docker", "--runtime", "docker"]) is .None
+    assert start_options(["--cpu", "4"]) is .None
 }
 
 test "start refuses an instance that is neither running nor stopped" {

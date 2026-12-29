@@ -1,6 +1,12 @@
 namespace runb
 
 priv const TEMPLATE: str = "template:docker-rootful"
+priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"
+
+priv const CONTAINERD_PROBE: str =
+r#"#!/bin/sh
+sudo nerdctl info >/dev/null
+"#
 
 priv const SOCKET_OWNER: str =
 r#"#!/bin/sh
@@ -46,6 +52,7 @@ priv enum ImageSource {
 priv struct VmSpec {
     priv mounts: Vec<str>,
     priv image: ImageSource,
+    priv runtime: Runtime = .Docker,
 }
 
 priv fn status_of(vm: Vm) -> VmStatus
@@ -162,15 +169,33 @@ priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
     }
     push_mounts(mut args, spec.mounts)
     args.push("--name=$name")
-    args.push(TEMPLATE.clone())
+    if spec.runtime == .Containerd {
+        args.push("--containerd=system")
+        args.push(CONTAINERD_TEMPLATE.clone())
+    } else {
+        args.push(TEMPLATE.clone())
+    }
     if image_entry(spec.image) is .Some(entry) {
         args.push("--set")
         args.push(".images=[$entry]")
     }
-    let script = std.json.encode(SOCKET_OWNER)
     args.push("--set")
-    args.push(".provision += [{\"mode\":\"system\",\"script\":$script}]")
+    args.push(guest_setup(spec.runtime))
     args
+}
+
+priv fn guest_setup(runtime: Runtime) -> str {
+    match runtime {
+        .Docker => {
+            let script = std.json.encode(SOCKET_OWNER)
+            ".provision += [{\"mode\":\"system\",\"script\":$script}]"
+        },
+        .Containerd => {
+            let script = std.json.encode(CONTAINERD_PROBE)
+            let probe = "\"mode\":\"readiness\",\"script\":$script,\"hint\":\"containerd\""
+            ".probes += [{$probe}]"
+        },
+    }
 }
 
 priv fn image_entry(image: ImageSource) -> Option<str> {
