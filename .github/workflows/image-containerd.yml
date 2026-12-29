@@ -1,0 +1,22 @@
+name: containerd image
+
+on:
+  push:
+    tags: ['containerd-image/v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: containerd-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/image-build.yml
+    with:
+      runtime: containerd
+      tag-prefix: containerd-image/v
