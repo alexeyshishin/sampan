@@ -18,10 +18,12 @@ die() {
 }
 
 cleanup() {
+    trap '' INT TERM HUP
     if [[ -n $root ]] && mountpoint -q "$root"; then
         umount -R "$root" || umount -R -l "$root"
     fi
     if [[ -n $loop ]]; then
+        partx -d "$loop" &>/dev/null || true
         losetup -d "$loop"
     fi
     if [[ -n $work ]]; then
@@ -139,6 +141,7 @@ trim_and_unmount_image() {
     fstrim "$root/boot"
     fstrim "$root"
     umount -R "$root"
+    partx -d "$loop" &>/dev/null || true
     losetup -d "$loop"
     loop=
 }
