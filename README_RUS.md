@@ -4,7 +4,7 @@
 
 Быстрый Docker без Docker Desktop, написан на [Blood](https://github.com/anomalyco/blood). Новая VM с Docker готова примерно за 7 секунд, в 5 раз быстрее Colima (замер на arm64 Mac, образ уже скачан).
 
-sampan поднимает Linux VM через [Lima](https://lima-vm.io) и запускает в ней Docker или containerd, а по запросу и Kubernetes. Работает на macOS и Linux.
+sampan поднимает Linux VM через [Lima](https://lima-vm.io) и запускает в ней Docker или containerd, а по запросу и Kubernetes. Работает на macOS.
 
 ## Установка
 
@@ -16,7 +16,7 @@ brew install alexeyshishin/tap/sampan
 
 Чтобы обновить, выполните `brew upgrade sampan`.
 
-Чтобы вместо этого собрать из исходников, например на Linux, нужны Lima, [Blood](https://github.com/anomalyco/blood) 0.0.26 и docker CLI для runtime Docker. `~/.local/bin` должен быть в `PATH`.
+Чтобы вместо этого собрать из исходников, нужны Lima, [Blood](https://github.com/anomalyco/blood) 0.0.26 и docker CLI для runtime Docker. `~/.local/bin` должен быть в `PATH`.
 
 ```sh
 mkdir -p ~/.local/bin
