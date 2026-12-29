@@ -23,7 +23,7 @@ if [[ -z $current ]]; then
     exit 1
 fi
 newest=$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)
-if [[ $version == "$current" || $newest != "$version" ]]; then
+if [[ $newest != "$version" ]]; then
     echo "config already has the $runtime image $current, nothing to do for $version"
     exit 0
 fi
@@ -46,6 +46,10 @@ sed -e "s/^\(priv const ${prefix}_IMAGE_VERSION: str = \)\".*\"\$/\1\"$version\"
 if ! grep -qxF "\"$head\"" "$updated" || ! grep -qxF "\"$tail\"" "$updated"; then
     echo "could not set the ${prefix} checksum in $config" >&2
     exit 1
+fi
+if cmp -s "$updated" "$config"; then
+    echo "config already has this $runtime image $version, nothing to do"
+    exit 0
 fi
 cat "$updated" >"$config"
 echo "config now has the $runtime image $version"
