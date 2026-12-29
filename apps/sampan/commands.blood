@@ -125,10 +125,11 @@ priv fn differs(wanted: Option<Runtime>, actual: Runtime) -> bool {
 }
 
 priv fn delete(vm: Vm)
-    needs { std.sys.Process, std.sys.Stdio }
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     delete_builder(vm)?
+    let authority = saved_authority(vm)?
     let found = instance_of(vm)?
     let runtime = runtime_of(found)
     if vm_status(found) is .Missing {
@@ -138,6 +139,9 @@ priv fn delete(vm: Vm)
     }
     if runtime == .Docker {
         delete_docker_context(vm)?
+    }
+    if authority is .Some(trusted) {
+        delete_kube_context(vm, trusted)?
     }
 }
 
