@@ -10,20 +10,20 @@ priv const RELEASES: str = "https://github.com/alexeyshishin/sampan/releases/dow
 priv const IMAGE_ARCH: str = "aarch64"
 
 priv const DOCKER_IMAGE_VERSION: str = "0.3.0"
-priv const DOCKER_IMAGE_FILE: str = "runb-docker-$DOCKER_IMAGE_VERSION-arm64.qcow2"
+priv const DOCKER_IMAGE_FILE: str = "sampan-docker-$DOCKER_IMAGE_VERSION-arm64.qcow2"
 priv const DOCKER_IMAGE_URL: str =
     "$RELEASES/image/v$DOCKER_IMAGE_VERSION/$DOCKER_IMAGE_FILE"
 priv const DOCKER_SHA512_HEAD: str =
-"3642b751b319b9f0e934294de31c96c4cb39a36840f777335a2900f7f574df38"
+"0a48a481a3fbbe654b2257250e2353e9f5cabd20f99181252cc00748c8448101"
 priv const DOCKER_SHA512_TAIL: str =
-"7d35e2a73387acff16f2955d6ca076ecb82d9a569f8f1984b1ac3e42b67561c0"
+"c9bd9891f6bc35c3dab6ad70d161f47ada3a25afe5a7276077d035f854fac101"
 
 priv const CONTAINERD_IMAGE_VERSION: str = "0.1.0"
 priv const CONTAINERD_IMAGE_FILE: str =
-    "runb-containerd-$CONTAINERD_IMAGE_VERSION-arm64.qcow2"
+    "sampan-containerd-$CONTAINERD_IMAGE_VERSION-arm64.qcow2"
 priv const CONTAINERD_IMAGE_URL: str =
     "$RELEASES/containerd-image/v$CONTAINERD_IMAGE_VERSION/$CONTAINERD_IMAGE_FILE"
 priv const CONTAINERD_SHA512_HEAD: str =
-"6426270f818b16bdaf7348db9e098a3550d68c8b15aa50842aa0b2a18fce7a3e"
+"161a9e8c537fc6cc64e0d750db6bb2aca26557a05e075dcdc7b40bb6f098cf30"
 priv const CONTAINERD_SHA512_TAIL: str =
-"73e611ec511a2118c2fc9c8b3f03e8633e1eb9e51ea42e34d1f29d512fa8d4f5"
+"79b0fc009144dbd2fac147f1f530e02b57db5dc0c0af9b5358141221e7f3f2cf"
