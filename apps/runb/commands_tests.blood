@@ -1,6 +1,8 @@
 namespace runb
 
-priv const SOCKET: str = "host=unix:///runb/_lima/runb/sock/docker.sock"
+priv const ENDPOINT: str = "unix:///runb/_lima/runb/sock/docker.sock"
+priv const SOCKET: str = "host=$ENDPOINT"
+priv const OWN_CONTEXT: str = "default \nrunb $ENDPOINT\n"
 priv const CREATE: str = "$LIMA start --tty=false --mount-none --name=runb template:docker-rootful"
 priv const CHOWN: str = r#"chown \"{{.User}}\" /run/docker.sock"#
 priv const OWN_SOCKET: str =
@@ -125,7 +127,7 @@ test "stop deletes an image builder left by an interrupted start" {
 
 test "delete removes the instance and its docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host(RUNNING, "default\nrunb\n")?
+        let vm = given_host(RUNNING, OWN_CONTEXT)?
         delete(vm)?
         assert transcript()? == [
             "$LIMA delete --force runb",
@@ -136,7 +138,7 @@ test "delete removes the instance and its docker context" {
 
 test "delete removes a leftover docker context when the instance is gone" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host("", "default\nrunb\n")?
+        let vm = given_host("", OWN_CONTEXT)?
         delete(vm)?
         assert transcript()? == ["not created", "docker context rm --force runb"]
     }
@@ -147,6 +149,15 @@ test "delete leaves other docker contexts alone" {
         let vm = given_host("", "default\nrunb-old\n")?
         delete(vm)?
         assert transcript()? == ["not created"]
+    }
+}
+
+test "delete keeps a docker context that points to another VM" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let other = "runb unix:///other/_lima/runb/sock/docker.sock\n"
+        let vm = given_host(RUNNING, other)?
+        delete(vm)?
+        assert transcript()? == ["$LIMA delete --force runb"]
     }
 }
 

@@ -59,7 +59,7 @@ priv fn delete(vm: Vm)
     } else {
         destroy(vm)?
     }
-    delete_docker_context(vm.name)?
+    delete_docker_context(vm)?
 }
 
 priv fn stop(vm: Vm)

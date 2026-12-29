@@ -13,19 +13,22 @@ priv fn save_docker_context(vm: Vm)
     let _ = docker(["context", verb, vm.name.clone(), "--docker", host])?
 }
 
-priv fn delete_docker_context(name: str)
+priv fn delete_docker_context(vm: Vm)
     needs { std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
-    let contexts = try { docker_contexts()? } catch {
+    let name = vm.name.clone()
+    let listing = try {
+        docker(["context", "ls", "--format", "{{.Name}} {{.DockerEndpoint}}"])?
+    } catch {
         Failure.ToolMissing { .. } => {
             std.sys.Stdio.eprintln("runb: docker not found, docker context $name was not removed")
             return
         },
         _ => ?,
     }
-    if contexts.contains(name) {
-        let _ = docker(["context", "rm", "--force", name.clone()])?
+    if listing.lines().contains("$name unix://${docker_socket(vm)}") {
+        let _ = docker(["context", "rm", "--force", move name])?
     }
 }
 
