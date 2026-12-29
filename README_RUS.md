@@ -8,32 +8,41 @@ sampan поднимает Linux VM через [Lima](https://lima-vm.io) и за
 
 ## Установка
 
-Нужны Lima и [Blood](https://github.com/anomalyco/blood) 0.0.26, а для Docker ещё и docker CLI.
+Нужен Mac на Apple Silicon с macOS 15 или новее. Homebrew вместе с sampan поставит Lima и docker CLI.
 
 ```sh
-blood build sampan.main -o sampan
+brew install alexeyshishin/tap/sampan
+```
+
+Чтобы обновить, выполните `brew upgrade sampan`.
+
+Чтобы вместо этого собрать из исходников, например на Linux, нужны Lima, [Blood](https://github.com/anomalyco/blood) 0.0.26 и docker CLI для runtime Docker. `~/.local/bin` должен быть в `PATH`.
+
+```sh
+mkdir -p ~/.local/bin
+blood build sampan.main --release -o ~/.local/bin/sampan
 ```
 
 ## Использование
 
 ```sh
-./sampan start
+sampan start
 docker --context sampan run --rm hello-world
 ```
 
 Остальные команды:
 
 ```sh
-./sampan status    # в каком состоянии VM
-./sampan ssh       # зайти в VM
-./sampan stop      # остановить
-./sampan delete    # удалить вместе с диском, образами и контейнерами
+sampan status    # в каком состоянии VM
+sampan ssh       # зайти в VM
+sampan stop      # остановить
+sampan delete    # удалить вместе с диском, образами и контейнерами
 ```
 
 Чтобы папка с компьютера была видна в VM, укажите её при запуске. По умолчанию она только для чтения, с `:w` можно и писать. Чтобы поменять папки, сначала остановите VM.
 
 ```sh
-./sampan start --mount ~/projects:w
+sampan start --mount ~/projects:w
 ```
 
 ### containerd
@@ -41,11 +50,11 @@ docker --context sampan run --rm hello-world
 По умолчанию ставится Docker. Чтобы вместо него получить containerd с [nerdctl](https://github.com/containerd/nerdctl), укажите это при создании VM:
 
 ```sh
-./sampan start --runtime containerd
-./sampan nerdctl run --rm hello-world
+sampan start --runtime containerd
+sampan nerdctl run --rm hello-world
 ```
 
-`nerdctl` работает внутри VM от root, поэтому видит только те папки компьютера, что переданы через `--mount`. Runtime у VM не меняется. Чтобы выбрать другой, сначала выполните `./sampan delete`: вместе с VM удалятся образы и контейнеры.
+`nerdctl` работает внутри VM от root, поэтому видит только те папки компьютера, что переданы через `--mount`. Runtime у VM не меняется. Чтобы выбрать другой, сначала выполните `sampan delete`: вместе с VM удалятся образы и контейнеры.
 
 ## Полезно знать
 

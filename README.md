@@ -8,32 +8,41 @@ sampan starts a Linux VM with [Lima](https://lima-vm.io) and runs Docker or cont
 
 ## Install
 
-You need Lima and [Blood](https://github.com/anomalyco/blood) 0.0.26, plus the docker CLI for the Docker runtime.
+You need an Apple Silicon Mac with macOS 15 or later. Homebrew installs Lima and the docker CLI along with sampan.
 
 ```sh
-blood build sampan.main -o sampan
+brew install alexeyshishin/tap/sampan
+```
+
+To update, run `brew upgrade sampan`.
+
+To build from source instead, for example on Linux, you need Lima, [Blood](https://github.com/anomalyco/blood) 0.0.26 and the docker CLI for the Docker runtime. `~/.local/bin` must be in your `PATH`.
+
+```sh
+mkdir -p ~/.local/bin
+blood build sampan.main --release -o ~/.local/bin/sampan
 ```
 
 ## Usage
 
 ```sh
-./sampan start
+sampan start
 docker --context sampan run --rm hello-world
 ```
 
 Other commands:
 
 ```sh
-./sampan status    # show the VM state
-./sampan ssh       # open a shell in the VM
-./sampan stop      # stop the VM
-./sampan delete    # delete it with its disk, images and containers
+sampan status    # show the VM state
+sampan ssh       # open a shell in the VM
+sampan stop      # stop the VM
+sampan delete    # delete it with its disk, images and containers
 ```
 
 To see a host folder inside the VM, pass it on start. It is read-only by default, add `:w` to allow writing. Stop the VM before changing folders.
 
 ```sh
-./sampan start --mount ~/projects:w
+sampan start --mount ~/projects:w
 ```
 
 ### containerd
@@ -41,11 +50,11 @@ To see a host folder inside the VM, pass it on start. It is read-only by default
 Docker is the default. To get containerd with [nerdctl](https://github.com/containerd/nerdctl) instead, name it when the VM is created:
 
 ```sh
-./sampan start --runtime containerd
-./sampan nerdctl run --rm hello-world
+sampan start --runtime containerd
+sampan nerdctl run --rm hello-world
 ```
 
-`nerdctl` runs as root inside the VM, so it sees only the host folders passed with `--mount`. A VM keeps its runtime. To change it, run `./sampan delete` first, which also deletes the images and containers.
+`nerdctl` runs as root inside the VM, so it sees only the host folders passed with `--mount`. A VM keeps its runtime. To change it, run `sampan delete` first, which also deletes the images and containers.
 
 ## Good to know
 
