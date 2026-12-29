@@ -54,7 +54,8 @@ jobs:
           markers=$(mktemp "$RUNNER_TEMP/markers.XXXXXX")
           {
             hostname
-            echo /home/runner
+            echo "$GITHUB_WORKSPACE"
+            echo ":$(id -un):/home/"
             awk '$1 == "search" || $1 == "domain" {
               for (i = 2; i <= NF; i++) if ($i != ".") print $i
             }' /etc/resolv.conf
