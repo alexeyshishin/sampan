@@ -40,6 +40,7 @@ r#"up() {
     timeout 300 systemctl enable --now --quiet k3s || return 1
     for _ in $(seq 1 60); do
         k3s kubectl wait --for=condition=Ready node --all --timeout=2s >/dev/null 2>&1 &&
+            k3s kubectl get serviceaccount default >/dev/null 2>&1 &&
             return 0
         sleep 2
     done
