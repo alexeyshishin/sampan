@@ -57,3 +57,19 @@ test "a refused start installs no kubernetes" {
         assert transcript()? == [PREFLIGHT.clone()]
     }
 }
+
+test "a plain start of a VM with kubernetes waits for k3s and refreshes the kube context" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host(STOPPED, "default\nsampan\n")?
+        given_disk()?
+        std.sys.Fs.make_dir_all(kube_dir(vm))?
+        std.sys.write_text("/fake/guest_kubeconfig", "{$GUEST_CLUSTER,$GUEST_USER}")?
+        assert start_command(vm, [])? == 0
+        let lines: Vec<str> = transcript()?
+        assert lines.contains(PREFLIGHT)
+        assert [line.clone() for line in lines if line.contains("INSTALL_K3S_VERSION")].is_empty()
+        assert [line.clone() for line in lines if line.starts_with("port=")].is_empty()
+        assert [line.clone() for line in lines if line.contains("enable --now")].len() == 1
+        assert lines.contains(SET_CONTEXT)
+    }
+}

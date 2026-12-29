@@ -2,7 +2,7 @@ namespace sampan
 
 priv const KUBERNETES_FLAG: str = "--kubernetes"
 
-priv const K3S_SETUP: str =
+priv const K3S_INSTALL: str =
 r#"set -eu
 if [ ! -f /etc/systemd/system/k3s.service ]; then
     if ! command -v socat >/dev/null; then
@@ -15,7 +15,10 @@ if [ ! -f /etc/systemd/system/k3s.service ]; then
         --write-kubeconfig-mode 644 --disable=traefik --https-listen-port "$port" --docker
     rm -f "$script"
 fi
-up() {
+"#
+
+priv const K3S_WAIT: str =
+r#"up() {
     timeout 300 systemctl enable --now --quiet k3s || return 1
     for _ in $(seq 1 60); do
         k3s kubectl wait --for=condition=Ready node --all --timeout=2s >/dev/null 2>&1 &&
@@ -35,7 +38,8 @@ priv fn start_command(vm: Vm, words: Vec<str>) -> u8
     fails { std.sys.IoError, Failure }
 {
     let rest = without_kubernetes_flag(words)
-    if rest.len() == words.len() {
+    let asked = rest.len() != words.len()
+    if !asked && !has_kubernetes(vm)? {
         return start(vm, rest)?
     }
     require_kubectl()?
@@ -45,7 +49,11 @@ priv fn start_command(vm: Vm, words: Vec<str>) -> u8
     }
     let code = start(vm, rest)?
     if code == 0 {
-        install_kubernetes(vm)?
+        if asked {
+            install_kubernetes(vm)?
+        } else {
+            run_as_root(vm, K3S_WAIT)?
+        }
         save_kube_context(vm)?
     }
     code
@@ -95,5 +103,5 @@ priv fn install_kubernetes(vm: Vm)
     fails { std.sys.IoError, Failure }
 {
     let settings = "version=$K3S_VERSION\ninstaller=$K3S_INSTALLER\nport=${free_port()?}"
-    run_as_root(vm, "$settings\n$K3S_SETUP")?
+    run_as_root(vm, "$settings\n$K3S_INSTALL$K3S_WAIT")?
 }
