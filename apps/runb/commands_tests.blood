@@ -223,6 +223,21 @@ test "ssh into a stopped instance fails without running a shell" {
     }
 }
 
+test "nerdctl runs under sudo and drops only the leading separator" {
+    let words = nerdctl_words(["--", "run", "alpine", "--", "ls"])
+    assert words == ["sudo", "nerdctl", "run", "alpine", "--", "ls"]
+}
+
+test "nerdctl refuses a docker VM" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host(RUNNING, "")?
+        assert nerdctl(vm, ["ps"])? == 1
+        let message = std.sys.Stdio.Capture.stderr_text()?
+        assert message == "runb: the VM runs docker, use the docker CLI\n"
+        assert transcript()?.is_empty()
+    }
+}
+
 test "only the named folders are mounted into a new instance" {
     let args = create_args("runb", VmSpec { mounts: ["/work/app:w", "/data"], image: .Template })
     assert args == [

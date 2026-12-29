@@ -33,6 +33,7 @@ priv fn run() -> u8
         "stop" => stop(vm)?,
         "delete" => delete(vm)?,
         "ssh" => return ssh(vm, rest_words())?,
+        "nerdctl" => return nerdctl(vm, rest_words())?,
         _ => {
             std.sys.Stdio.eprintln("runb: unknown command $word")
             return 1

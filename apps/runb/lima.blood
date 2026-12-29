@@ -230,14 +230,30 @@ priv fn push_mounts(mut args: Vec<str>, mounts: Vec<str>) {
 
 priv fn shell_args(name: str, words: Vec<str>) -> Vec<str> {
     let args: Vec<str> = ["shell", name.clone()]
+    for word in without_separator(words) {
+        args.push(word.clone())
+    }
+    args
+}
+
+priv fn nerdctl_words(words: Vec<str>) -> Vec<str> {
+    let command: Vec<str> = ["sudo", "nerdctl"]
+    for word in without_separator(words) {
+        command.push(word.clone())
+    }
+    command
+}
+
+priv fn without_separator(words: Vec<str>) -> Vec<str> {
+    let kept: Vec<str> = []
     let leading = true
     for word in words {
         if !(leading && word == "--") {
-            args.push(word.clone())
+            kept.push(word.clone())
         }
         leading = false
     }
-    args
+    kept
 }
 
 priv fn limactl(home: str, move args: Vec<str>) -> std.sys.Command {

@@ -158,3 +158,19 @@ priv fn ssh(vm: Vm, words: Vec<str>) -> u8
     }
     open_shell(vm, words)?
 }
+
+priv fn nerdctl(vm: Vm, words: Vec<str>) -> u8
+    needs { std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    let found = instance_of(vm)?
+    if !(vm_status(found) is .Running) {
+        std.sys.Stdio.eprintln("runb: not running")
+        return 1
+    }
+    if runtime_of(found) != .Containerd {
+        std.sys.Stdio.eprintln("runb: the VM runs docker, use the docker CLI")
+        return 1
+    }
+    open_shell(vm, nerdctl_words(words))?
+}
