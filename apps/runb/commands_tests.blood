@@ -121,7 +121,7 @@ test "ssh into a stopped instance fails without running a shell" {
 }
 
 test "only the named folders are mounted into a new instance" {
-    let args = create_args("runb", VmSpec { mounts: ["/work/app:w", "/data"], image: .None })
+    let args = create_args("runb", VmSpec { mounts: ["/work/app:w", "/data"], image: .Template })
     assert args == [
         "start",
         "--tty=false",

@@ -12,7 +12,7 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
     match status_of(vm)? {
         .Missing => {
             let image = ensure_image(vm)?
-            create(vm, VmSpec { mounts, image: .Some(image) })?
+            create(vm, VmSpec { mounts, image: .LocalFile { path: image } })?
         },
         .Stopped => boot(vm, mounts)?,
         .Running => if mounts.is_empty() {

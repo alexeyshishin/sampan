@@ -29,7 +29,7 @@ priv fn build_image(vm: Vm, path: str)
     std.sys.Stdio.write_out("building the docker image, this happens once\n")?
     let builder = builder_of(vm)
     errdefer discard_builder(vm)
-    create(builder, VmSpec { mounts: [], image: .None })?
+    create(builder, VmSpec { mounts: [], image: .Template })?
     run_as_root(builder, CLEANUP)?
     shutdown(builder)?
     if !stopped_cleanly(builder)? {

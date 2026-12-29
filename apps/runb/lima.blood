@@ -20,9 +20,15 @@ priv enum VmStatus {
     Other { label: str },
 }
 
+priv enum ImageSource {
+    Template,
+    LocalFile { path: str },
+    Published { url: str, arch: str, digest: str },
+}
+
 priv struct VmSpec {
     priv mounts: Vec<str>,
-    priv image: Option<str>,
+    priv image: ImageSource,
 }
 
 priv fn status_of(vm: Vm) -> VmStatus
@@ -109,15 +115,30 @@ priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
     push_mounts(mut args, spec.mounts)
     args.push("--name=$name")
     args.push(TEMPLATE.clone())
-    if spec.image is .Some(path) {
-        let location = std.json.encode(path)
+    if image_entry(spec.image) is .Some(entry) {
         args.push("--set")
-        args.push(".images=[{\"location\":$location}]")
+        args.push(".images=[$entry]")
     }
     let script = std.json.encode(SOCKET_OWNER)
     args.push("--set")
     args.push(".provision += [{\"mode\":\"system\",\"script\":$script}]")
     args
+}
+
+priv fn image_entry(image: ImageSource) -> Option<str> {
+    match image {
+        .Template => .None,
+        .LocalFile { path } => {
+            let location = std.json.encode(path)
+            .Some("{\"location\":$location}")
+        },
+        .Published { url, arch, digest } => {
+            let location = std.json.encode(url)
+            let machine = std.json.encode(arch)
+            let checksum = std.json.encode(digest)
+            .Some("{\"location\":$location,\"arch\":$machine,\"digest\":$checksum}")
+        },
+    }
 }
 
 priv fn boot_args(name: str, mounts: Vec<str>) -> Vec<str> {
