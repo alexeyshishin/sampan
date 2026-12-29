@@ -10,15 +10,76 @@ sync"#
 priv const VZ_KILLED: str = "vz timeout while waiting for stop status"
 priv const QEMU_KILLED: str = "forcibly killing QEMU"
 
-priv fn ensure_image(vm: Vm) -> str
+priv const RELEASES: str = "https://github.com/alexeyshishin/runb/releases/download"
+
+priv const PUBLISHED_SHA512_HEAD: str =
+"3bfd6684ad1f91c66c7522e881abd2207940a91010c50f5aeb34f3f88d223f3c"
+
+priv const PUBLISHED_SHA512_TAIL: str =
+"7a35cd5c30fb1c023e8ebae49b9d5f7a1a07018505819e9ab436771a22967b32"
+
+priv const UNAVAILABLE: str = "the published image is not available, runb builds one locally\n"
+
+priv fn create_from_image(vm: Vm, mounts: Vec<str>)
     needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     let path = image_path(vm.home)
     if !std.sys.Fs.exists(path)? {
+        if created_from_published(vm, mounts)? {
+            return
+        }
         build_image(vm, path)?
     }
-    path
+    create(vm, VmSpec { mounts: mounts.clone(), image: .LocalFile { path } })?
+}
+
+priv fn created_from_published(vm: Vm, mounts: Vec<str>) -> bool
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    try {
+        create(vm, VmSpec { mounts: mounts.clone(), image: published_image() })?
+        true
+    } catch {
+        Failure.ToolFailed { tool, details } => {
+            if !download_failed(vm)? {
+                fail .ToolFailed { tool, details }
+            }
+            std.sys.Stdio.write_out(UNAVAILABLE)?
+            destroy(vm)?
+            false
+        },
+        _ => ?,
+    }
+}
+
+priv fn published_image() -> ImageSource {
+    let file = "runb-docker-$IMAGE_VERSION-arm64.qcow2"
+    .Published {
+        url: "$RELEASES/image/v$IMAGE_VERSION/$file",
+        arch: "aarch64",
+        digest: "sha512:$PUBLISHED_SHA512_HEAD$PUBLISHED_SHA512_TAIL",
+    }
+}
+
+priv fn download_failed(vm: Vm) -> bool
+    needs { std.sys.Fs, std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    !(status_of(vm)? is .Missing) && never_downloaded(vm)?
+}
+
+priv fn never_downloaded(vm: Vm) -> bool
+    needs { std.sys.Fs }
+    fails { std.sys.IoError }
+{
+    for file in ["image", "disk", "basedisk", "diffdisk"] {
+        if std.sys.Fs.exists(vm_file(vm, file))? {
+            return false
+        }
+    }
+    true
 }
 
 priv fn build_image(vm: Vm, path: str)

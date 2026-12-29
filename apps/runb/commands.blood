@@ -10,11 +10,13 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
     }
     require_docker()?
     match status_of(vm)? {
-        .Missing => {
-            let image = ensure_image(vm)?
-            create(vm, VmSpec { mounts, image: .LocalFile { path: image } })?
+        .Missing => create_from_image(vm, mounts)?,
+        .Stopped => if never_downloaded(vm)? {
+            destroy(vm)?
+            create_from_image(vm, mounts)?
+        } else {
+            boot(vm, mounts)?
         },
-        .Stopped => boot(vm, mounts)?,
         .Running => if mounts.is_empty() {
             std.sys.Stdio.write_out("already running\n")?
         } else {

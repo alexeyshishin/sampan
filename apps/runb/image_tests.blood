@@ -2,16 +2,41 @@ namespace runb
 
 priv const IMAGE: str = "/runb/images/docker-$IMAGE_VERSION.img"
 
-test "the first start saves the cleaned disk of the builder and boots from it" {
+test "a failed download builds the image locally and boots from it" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host("", "default\n")?
+        let vm = given_failing_download("lima.yaml")?
         assert start(vm, [])? == 0
         assert std.sys.Fs.read_text(IMAGE)? == "started,cleaned,stopped"
         assert status_of(builder_of(vm))? is .Missing
         assert status_of(vm)? is .Running
+        let lines = transcript()?
+        assert lines.slice(0, 3) == [
+            DOWNLOAD.clone(),
+            "the published image is not available, runb builds one locally",
+            "$LIMA delete --force runb",
+        ]
+        let builder = "$LIMA start --tty=false --mount-none --name=runb-image"
+        assert lines.contains("$builder template:docker-rootful --set $OWN_SOCKET")
         let boot = ".images=[{\"location\":\"$IMAGE\"}]"
-        let create = "$CREATE --set $boot --set $OWN_SOCKET"
-        assert transcript()?.contains(create)
+        assert lines.contains("$CREATE --set $boot --set $OWN_SOCKET")
+    }
+}
+
+test "a failure after the download is reported and builds nothing" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_failing_download("disk")?
+        let outcome: Option<u8> = try start(vm, [])
+        assert outcome.is_none()
+        assert transcript()? == [DOWNLOAD.clone()]
+    }
+}
+
+test "a rejected config is reported and builds nothing" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_failing_download("")?
+        let outcome: Option<u8> = try start(vm, [])
+        assert outcome.is_none()
+        assert transcript()? == [DOWNLOAD.clone()]
     }
 }
 
@@ -19,7 +44,7 @@ test "a failed cleanup leaves no builder, no image and no instance" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
         std.sys.write_text("/fake/failure", "sudo sh -c")?
-        let outcome: Option<u8> = try start(vm, [])
+        let outcome: Option<()> = try build_image(vm, IMAGE)
         assert outcome.is_none()
         assert_nothing_left(vm)?
     }
@@ -45,12 +70,22 @@ test "without a shutdown log the disk does not become the image" {
     }
 }
 
+priv fn given_failing_download(left_behind: str) -> Vm
+    needs { std.sys.Fs }
+    fails { std.sys.IoError }
+{
+    let vm = given_host("", "default\n")?
+    std.sys.write_text("/fake/failure", "https://")?
+    std.sys.write_text("/fake/left_by_failed_start", left_behind)?
+    vm
+}
+
 priv fn reports_unclean_stop(vm: Vm) -> bool
     needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     try {
-        let _ = start(vm, [])?
+        build_image(vm, IMAGE)?
         false
     } catch {
         Failure.UncleanStop => true,

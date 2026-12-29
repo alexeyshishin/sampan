@@ -5,6 +5,15 @@ priv const CREATE: str = "$LIMA start --tty=false --mount-none --name=runb templ
 priv const CHOWN: str = r#"chown \"{{.User}}\" /run/docker.sock"#
 priv const OWN_SOCKET: str =
     ".provision += [{\"mode\":\"system\",\"script\":\"#!/bin/sh\\n$CHOWN\\n\"}]"
+priv const RELEASE: str = "https://github.com/alexeyshishin/runb/releases/download/image/v"
+priv const QCOW2: str = "$RELEASE$IMAGE_VERSION/runb-docker-$IMAGE_VERSION-arm64.qcow2"
+priv const SUM_HEAD: str =
+"3bfd6684ad1f91c66c7522e881abd2207940a91010c50f5aeb34f3f88d223f3c"
+priv const SUM_TAIL: str =
+"7a35cd5c30fb1c023e8ebae49b9d5f7a1a07018505819e9ab436771a22967b32"
+priv const SOURCE: str = "\"location\":\"$QCOW2\",\"arch\":\"aarch64\""
+priv const PUBLISHED: str = ".images=[{$SOURCE,\"digest\":\"sha512:$SUM_HEAD$SUM_TAIL\"}]"
+priv const DOWNLOAD: str = "$CREATE --set $PUBLISHED --set $OWN_SOCKET"
 
 test "start creates a missing instance from the template and adds a docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
@@ -20,9 +29,30 @@ test "start creates a missing instance from the template and adds a docker conte
     }
 }
 
+test "start creates a missing instance from the published image without a builder" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        assert start(vm, [])? == 0
+        assert transcript()? == [DOWNLOAD.clone(), "docker context create runb --docker $SOCKET"]
+    }
+}
+
+test "start recreates a stopped instance that never got its image" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host(STOPPED, "default\nrunb\n")?
+        assert start(vm, [])? == 0
+        assert transcript()? == [
+            "$LIMA delete --force runb",
+            DOWNLOAD.clone(),
+            "docker context update runb --docker $SOCKET",
+        ]
+    }
+}
+
 test "start boots a stopped instance by name and updates its docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(STOPPED, "default\nrunb\n")?
+        given_disk()?
         assert start(vm, [])? == 0
         assert transcript()? == [
             "$LIMA start --tty=false runb",
@@ -42,9 +72,23 @@ test "start leaves a running instance alone but still saves the docker context" 
     }
 }
 
+test "start boots a stopped instance that has only the disk of an older lima" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host(STOPPED, "default\nrunb\n")?
+        std.sys.Fs.make_dir_all("/runb/_lima/runb")?
+        std.sys.write_text("/runb/_lima/runb/diffdisk", "")?
+        assert start(vm, [])? == 0
+        assert transcript()? == [
+            "$LIMA start --tty=false runb",
+            "docker context update runb --docker $SOCKET",
+        ]
+    }
+}
+
 test "a failed boot saves no docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(STOPPED, "default\n")?
+        given_disk()?
         std.sys.write_text("/fake/failure", "limactl start")?
         let outcome: Option<u8> = try start(vm, [])
         assert outcome.is_none()
