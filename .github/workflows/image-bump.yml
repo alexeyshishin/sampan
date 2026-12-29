@@ -1,0 +1,90 @@
+name: Image version bump
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag, such as image/v0.4.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-bump
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bump:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || startsWith(github.event.release.tag_name, 'image/v')
+      || startsWith(github.event.release.tag_name, 'containerd-image/v')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Download and check the published image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          if [[ $draft != false ]]; then
+            echo "the release is not published" >&2
+            exit 1
+          fi
+          assets=$(mktemp -d "$RUNNER_TEMP/assets.XXXXXX")
+          gh release download "$TAG" --dir "$assets" \
+            --pattern '*.qcow2' --pattern '*.sha512sum'
+          (cd "$assets" && sha512sum -c ./*.sha512sum)
+          echo "ASSETS=$assets" >>"$GITHUB_ENV"
+
+      - name: Set the version and SHA-512
+        id: config
+        run: |
+          tools/image/bump.sh "$TAG" "$ASSETS"/*.sha512sum
+          if ! git diff --quiet; then
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Blood
+        if: steps.config.outputs.changed == 'true'
+        env:
+          BLOOD_VERSION: 0.0.26
+        run: |
+          source=https://raw.githubusercontent.com/anomalyco/blood
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/install.sh" \
+            "$source/v$BLOOD_VERSION/tools/install/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --root "$HOME/.blood" --version "$BLOOD_VERSION"
+          echo "$HOME/.blood/bin" >>"$GITHUB_PATH"
+
+      - name: Run the gate
+        if: steps.config.outputs.changed == 'true'
+        run: .githooks/pre-commit
+
+      - name: Commit and push
+        if: steps.config.outputs.changed == 'true'
+        run: |
+          runtime=docker
+          if [[ $TAG == containerd-image/* ]]; then
+            runtime=containerd
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore(runb): use the $runtime image ${TAG##*/v}" apps/runb/config.blood
+          git pull --rebase origin main
+          git push origin HEAD:main
