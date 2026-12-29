@@ -64,6 +64,13 @@ priv fn create_with(vm: Vm, runtime: Runtime, mounts: Vec<str>)
         .Docker => create_from_image(vm, mounts)?,
         .Containerd => create_containerd(vm, mounts)?,
     }
+    trim_disk(vm)
+}
+
+priv fn trim_disk(vm: Vm) needs { std.sys.Process, std.sys.Stdio } {
+    try { run_as_root(vm, "fstrim -a")? } catch {
+        _ => std.sys.Stdio.eprintln("sampan: fstrim failed, the VM disk takes more space"),
+    }
 }
 
 priv fn start_options(words: Vec<str>) -> Option<StartOptions> {

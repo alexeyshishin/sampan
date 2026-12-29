@@ -7,6 +7,7 @@ priv const CONTAINERD: str =
 r#"{"name":"sampan","status":"Stopped","config":{"containerd":{"system":true}}}"#
 priv const CREATE: str =
     "$LIMA start --tty=false --mount-none --name=sampan template:docker-rootful"
+priv const TRIM: str = "$LIMA shell --workdir=/ sampan sudo sh -c fstrim -a"
 priv const CHOWN: str = r#"chown \"{{.User}}\" /run/docker.sock"#
 priv const OWN_SOCKET: str =
     ".provision += [{\"mode\":\"system\",\"script\":\"#!/bin/sh\\n$CHOWN\\n\"}]"
@@ -42,6 +43,7 @@ test "start creates a missing instance from the template and adds a docker conte
         assert start(vm, [])? == 0
         assert transcript()? == [
             "$CREATE --set $images --set $OWN_SOCKET",
+            TRIM.clone(),
             "docker context create sampan --docker $SOCKET",
         ]
     }
@@ -51,7 +53,11 @@ test "start creates a missing instance from the published image without a builde
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
         assert start(vm, [])? == 0
-        assert transcript()? == [DOWNLOAD.clone(), "docker context create sampan --docker $SOCKET"]
+        assert transcript()? == [
+            DOWNLOAD.clone(),
+            TRIM.clone(),
+            "docker context create sampan --docker $SOCKET",
+        ]
     }
 }
 
@@ -62,6 +68,7 @@ test "start recreates a stopped instance that never got its image" {
         assert transcript()? == [
             "$LIMA delete --force sampan",
             DOWNLOAD.clone(),
+            TRIM.clone(),
             "docker context update sampan --docker $SOCKET",
         ]
     }
@@ -111,6 +118,15 @@ test "a failed boot saves no docker context" {
         let outcome: Option<u8> = try start(vm, [])
         assert outcome.is_none()
         assert transcript()? == ["$LIMA start --tty=false sampan"]
+    }
+}
+
+test "a failed fstrim does not fail the start" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        std.sys.write_text("/fake/failure", "fstrim")?
+        assert start(vm, [])? == 0
+        assert transcript()?.contains("docker context create sampan --docker $SOCKET")
     }
 }
 
@@ -193,7 +209,7 @@ test "start downloads the published containerd image without calling docker" {
         let vm = given_host("", "default\n")?
         std.sys.write_text("/fake/failure", "docker context")?
         assert start(vm, ["--runtime", "containerd"])? == 0
-        assert transcript()? == [CONTAINERD_DOWNLOAD.clone()]
+        assert transcript()? == [CONTAINERD_DOWNLOAD.clone(), TRIM.clone()]
     }
 }
 
@@ -206,7 +222,7 @@ test "start boots a containerd VM from a local image without installing containe
         assert start(vm, ["--runtime", "containerd"])? == 0
         let new = "$NEW_VM $PREBUILT"
         let images = ".images=[{\"location\":\"$path\"}]"
-        assert transcript()? == ["$new --set $images --set $PROBE --set $MARK"]
+        assert transcript()? == ["$new --set $images --set $PROBE --set $MARK", TRIM.clone()]
     }
 }
 
@@ -219,6 +235,7 @@ test "a failed containerd download leaves containerd to Lima" {
             "the published image is not available, Lima installs containerd",
             "$LIMA delete --force sampan",
             CREATE_CONTAINERD.clone(),
+            TRIM.clone(),
         ]
     }
 }
@@ -227,7 +244,11 @@ test "a containerd VM that never got its image is recreated as containerd" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(CONTAINERD, "default\n")?
         assert start(vm, [])? == 0
-        assert transcript()? == ["$LIMA delete --force sampan", CONTAINERD_DOWNLOAD.clone()]
+        assert transcript()? == [
+            "$LIMA delete --force sampan",
+            CONTAINERD_DOWNLOAD.clone(),
+            TRIM.clone(),
+        ]
     }
 }
 
