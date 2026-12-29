@@ -13,16 +13,10 @@ priv const PROBE_MODE: str = "\"mode\":\"readiness\""
 priv const PROBE_SCRIPT: str = "\"script\":\"#!/bin/sh\\nsudo nerdctl info >/dev/null\\n\""
 priv const PROBE: str = ".probes += [{$PROBE_MODE,$PROBE_SCRIPT,\"hint\":\"containerd\"}]"
 priv const NERDCTL: str = "--containerd=system template:ubuntu-lts"
-priv const CONTAINERD_FILE: str =
-    "runb-containerd-$CONTAINERD_IMAGE_VERSION-arm64.qcow2"
-priv const CONTAINERD_URL: str =
-    "$RELEASES/containerd-image/v$CONTAINERD_IMAGE_VERSION/$CONTAINERD_FILE"
-priv const CONTAINERD_HEAD: str =
-"6426270f818b16bdaf7348db9e098a3550d68c8b15aa50842aa0b2a18fce7a3e"
-priv const CONTAINERD_TAIL: str =
-"73e611ec511a2118c2fc9c8b3f03e8633e1eb9e51ea42e34d1f29d512fa8d4f5"
-priv const CONTAINERD_SOURCE: str = "\"location\":\"$CONTAINERD_URL\",\"arch\":\"aarch64\""
-priv const CONTAINERD_DIGEST: str = "\"digest\":\"sha512:$CONTAINERD_HEAD$CONTAINERD_TAIL\""
+priv const CONTAINERD_SOURCE: str =
+    "\"location\":\"$CONTAINERD_IMAGE_URL\",\"arch\":\"$IMAGE_ARCH\""
+priv const CONTAINERD_SUM: str = "$CONTAINERD_SHA512_HEAD$CONTAINERD_SHA512_TAIL"
+priv const CONTAINERD_DIGEST: str = "\"digest\":\"sha512:$CONTAINERD_SUM\""
 priv const CONTAINERD_PUBLISHED: str = ".images=[{$CONTAINERD_SOURCE,$CONTAINERD_DIGEST}]"
 priv const NEW_VM: str = "$LIMA start --tty=false --mount-none --name=runb"
 priv const CONTAINERD_DOWNLOAD: str =
@@ -31,22 +25,19 @@ priv const CREATE_CONTAINERD: str =
     "$LIMA start --tty=false --mount-none --name=runb $NERDCTL --set $PROBE"
 priv const MARK: str = r#".env.runb_runtime="containerd""#
 priv const PREBUILT: str = "--containerd=none template:ubuntu-lts"
-priv const RELEASE: str = "$RELEASES/image/v"
-priv const QCOW2: str = "$RELEASE$IMAGE_VERSION/runb-docker-$IMAGE_VERSION-arm64.qcow2"
-priv const SUM_HEAD: str =
-"3642b751b319b9f0e934294de31c96c4cb39a36840f777335a2900f7f574df38"
-priv const SUM_TAIL: str =
-"7d35e2a73387acff16f2955d6ca076ecb82d9a569f8f1984b1ac3e42b67561c0"
-priv const SOURCE: str = "\"location\":\"$QCOW2\",\"arch\":\"aarch64\""
-priv const PUBLISHED: str = ".images=[{$SOURCE,\"digest\":\"sha512:$SUM_HEAD$SUM_TAIL\"}]"
+priv const DOCKER_SOURCE: str =
+    "\"location\":\"$DOCKER_IMAGE_URL\",\"arch\":\"$IMAGE_ARCH\""
+priv const DOCKER_SUM: str = "$DOCKER_SHA512_HEAD$DOCKER_SHA512_TAIL"
+priv const DOCKER_DIGEST: str = "\"digest\":\"sha512:$DOCKER_SUM\""
+priv const PUBLISHED: str = ".images=[{$DOCKER_SOURCE,$DOCKER_DIGEST}]"
 priv const DOWNLOAD: str = "$CREATE --set $PUBLISHED --set $OWN_SOCKET"
 
 test "start creates a missing instance from the template and adds a docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
         std.sys.Fs.make_dir_all("/runb/images")?
-        std.sys.write_text("/runb/images/docker-$IMAGE_VERSION.img", "")?
-        let images = ".images=[{\"location\":\"/runb/images/docker-$IMAGE_VERSION.img\"}]"
+        std.sys.write_text("/runb/images/docker-$DOCKER_IMAGE_VERSION.img", "")?
+        let images = ".images=[{\"location\":\"/runb/images/docker-$DOCKER_IMAGE_VERSION.img\"}]"
         assert start(vm, [])? == 0
         assert transcript()? == [
             "$CREATE --set $images --set $OWN_SOCKET",

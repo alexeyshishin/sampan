@@ -12,21 +12,7 @@ sync"#
 priv const VZ_KILLED: str = "vz timeout while waiting for stop status"
 priv const QEMU_KILLED: str = "forcibly killing QEMU"
 
-priv const RELEASES: str = "https://github.com/alexeyshishin/runb/releases/download"
-
-priv const PUBLISHED_SHA512_HEAD: str =
-"3642b751b319b9f0e934294de31c96c4cb39a36840f777335a2900f7f574df38"
-
-priv const PUBLISHED_SHA512_TAIL: str =
-"7d35e2a73387acff16f2955d6ca076ecb82d9a569f8f1984b1ac3e42b67561c0"
-
 priv const UNAVAILABLE: str = "the published image is not available, runb builds one locally\n"
-
-priv const CONTAINERD_SHA512_HEAD: str =
-"6426270f818b16bdaf7348db9e098a3550d68c8b15aa50842aa0b2a18fce7a3e"
-
-priv const CONTAINERD_SHA512_TAIL: str =
-"73e611ec511a2118c2fc9c8b3f03e8633e1eb9e51ea42e34d1f29d512fa8d4f5"
 
 priv const CONTAINERD_UNAVAILABLE: str =
     "the published image is not available, Lima installs containerd\n"
@@ -37,7 +23,7 @@ priv fn create_from_image(vm: Vm, mounts: Vec<str>)
 {
     let path = image_path(vm.home)
     if !std.sys.Fs.exists(path)? {
-        let spec = VmSpec { mounts: mounts.clone(), image: published_image() }
+        let spec = VmSpec { mounts: mounts.clone(), image: published_docker_image() }
         if created_from_published(vm, spec, UNAVAILABLE)? {
             return
         }
@@ -83,21 +69,19 @@ priv fn created_from_published(vm: Vm, spec: VmSpec, fallback: str) -> bool
     }
 }
 
-priv fn published_containerd_image() -> ImageSource {
-    let file = "runb-containerd-$CONTAINERD_IMAGE_VERSION-arm64.qcow2"
+priv fn published_docker_image() -> ImageSource {
     .Published {
-        url: "$RELEASES/containerd-image/v$CONTAINERD_IMAGE_VERSION/$file",
-        arch: "aarch64",
-        digest: "sha512:$CONTAINERD_SHA512_HEAD$CONTAINERD_SHA512_TAIL",
+        url: DOCKER_IMAGE_URL.clone(),
+        arch: IMAGE_ARCH.clone(),
+        digest: "sha512:$DOCKER_SHA512_HEAD$DOCKER_SHA512_TAIL",
     }
 }
 
-priv fn published_image() -> ImageSource {
-    let file = "runb-docker-$IMAGE_VERSION-arm64.qcow2"
+priv fn published_containerd_image() -> ImageSource {
     .Published {
-        url: "$RELEASES/image/v$IMAGE_VERSION/$file",
-        arch: "aarch64",
-        digest: "sha512:$PUBLISHED_SHA512_HEAD$PUBLISHED_SHA512_TAIL",
+        url: CONTAINERD_IMAGE_URL.clone(),
+        arch: IMAGE_ARCH.clone(),
+        digest: "sha512:$CONTAINERD_SHA512_HEAD$CONTAINERD_SHA512_TAIL",
     }
 }
 

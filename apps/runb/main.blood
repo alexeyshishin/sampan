@@ -1,8 +1,5 @@
 namespace runb
 
-pub const VERSION: str = "0.1.0"
-priv const INSTANCE: str = "runb"
-
 pub fn version_line() -> str {
     "runb $VERSION\n"
 }

@@ -1,6 +1,6 @@
 namespace runb
 
-priv const IMAGE: str = "/runb/images/docker-$IMAGE_VERSION.img"
+priv const IMAGE: str = "/runb/images/docker-$DOCKER_IMAGE_VERSION.img"
 
 test "a failed download builds the image locally and boots from it" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {

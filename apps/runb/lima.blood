@@ -1,8 +1,5 @@
 namespace runb
 
-priv const TEMPLATE: str = "template:docker-rootful"
-priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"
-
 priv const CONTAINERD_MARK: str = r#".env.runb_runtime="containerd""#
 
 priv const CONTAINERD_PROBE: str =
@@ -196,7 +193,7 @@ priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
         args.push(if prebuilt { "--containerd=none" } else { "--containerd=system" })
         args.push(CONTAINERD_TEMPLATE.clone())
     } else {
-        args.push(TEMPLATE.clone())
+        args.push(DOCKER_TEMPLATE.clone())
     }
     if image_entry(spec.image) is .Some(entry) {
         args.push("--set")
