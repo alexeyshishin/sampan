@@ -1,6 +1,6 @@
-namespace runb
+namespace sampan
 
-priv const CONTAINERD_MARK: str = r#".env.runb_runtime="containerd""#
+priv const CONTAINERD_MARK: str = r#".env.sampan_runtime="containerd""#
 
 priv const CONTAINERD_PROBE: str =
 r#"#!/bin/sh
@@ -27,7 +27,7 @@ priv struct InstanceConfig {
 
 @derive(std.Json)
 priv struct GuestEnv {
-    priv runb_runtime: Option<str>,
+    priv sampan_runtime: Option<str>,
 }
 
 @derive(Copy, std.Json)
@@ -119,7 +119,7 @@ priv fn marked_containerd(env: Option<GuestEnv>) -> bool {
     let .Some(found) = env else {
         return false
     }
-    match found.runb_runtime {
+    match found.sampan_runtime {
         .Some(name) => name == "containerd",
         .None => false,
     }

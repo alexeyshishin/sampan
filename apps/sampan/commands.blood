@@ -1,7 +1,7 @@
-namespace runb
+namespace sampan
 
 priv const START_USAGE: str =
-    "runb: usage: runb start [--runtime docker|containerd] [--mount PATH[:w]]..."
+    "sampan: usage: sampan start [--runtime docker|containerd] [--mount PATH[:w]]..."
 
 priv struct StartOptions {
     priv runtime: Option<Runtime>,
@@ -24,7 +24,7 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
     }
     if status is .Running | .Stopped && differs(options.runtime, runtime) {
         let actual = runtime_name(runtime)
-        std.sys.Stdio.eprintln("runb: the VM runs $actual, delete it to change the runtime")
+        std.sys.Stdio.eprintln("sampan: the VM runs $actual, delete it to change the runtime")
         return 1
     }
     if runtime == .Docker {
@@ -42,11 +42,11 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
         .Running => if mounts.is_empty() {
             std.sys.Stdio.write_out("already running\n")?
         } else {
-            std.sys.Stdio.eprintln("runb: stop the VM before changing mounts")
+            std.sys.Stdio.eprintln("sampan: stop the VM before changing mounts")
             return 1
         },
         .Other { label } => {
-            std.sys.Stdio.eprintln("runb: cannot start, the VM is $label")
+            std.sys.Stdio.eprintln("sampan: cannot start, the VM is $label")
             return 1
         },
     }
@@ -150,7 +150,7 @@ priv fn ssh(vm: Vm, words: Vec<str>) -> u8
     fails { std.sys.IoError, Failure }
 {
     if !(status_of(vm)? is .Running) {
-        std.sys.Stdio.eprintln("runb: not running")
+        std.sys.Stdio.eprintln("sampan: not running")
         return 1
     }
     open_shell(vm, words)?
@@ -162,11 +162,11 @@ priv fn nerdctl(vm: Vm, words: Vec<str>) -> u8
 {
     let found = instance_of(vm)?
     if !(vm_status(found) is .Running) {
-        std.sys.Stdio.eprintln("runb: not running")
+        std.sys.Stdio.eprintln("sampan: not running")
         return 1
     }
     if runtime_of(found) != .Containerd {
-        std.sys.Stdio.eprintln("runb: the VM runs docker, use the docker CLI")
+        std.sys.Stdio.eprintln("sampan: the VM runs docker, use the docker CLI")
         return 1
     }
     open_shell(vm, nerdctl_words(words))?

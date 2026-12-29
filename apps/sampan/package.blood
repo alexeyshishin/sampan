@@ -1,5 +1,5 @@
 Package {
-    name: "runb"
-    entry: "runb.main"
+    name: "sampan"
+    entry: "sampan.main"
     caps: [.Env, .Fs, .Process, .Stdio]
 }

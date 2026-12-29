@@ -3,7 +3,7 @@ set -euo pipefail
 
 tag=${1:?usage: bump.sh <tag> <sha512sum file>}
 sums=${2:?usage: bump.sh <tag> <sha512sum file>}
-config=$(dirname "$0")/../../apps/runb/config.blood
+config=$(dirname "$0")/../../apps/sampan/config.blood
 
 number='(0|[1-9][0-9]*)'
 if [[ ! $tag =~ ^(image|containerd-image)/v($number\.$number\.$number)$ ]]; then

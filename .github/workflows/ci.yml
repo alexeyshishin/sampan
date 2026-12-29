@@ -24,4 +24,4 @@ jobs:
           sh "$RUNNER_TEMP/install.sh" --root "$HOME/.blood" --version "$BLOOD_VERSION"
           echo "$HOME/.blood/bin" >>"$GITHUB_PATH"
       - run: .githooks/pre-commit
-      - run: blood build runb.main -o runb
+      - run: blood build sampan.main -o sampan

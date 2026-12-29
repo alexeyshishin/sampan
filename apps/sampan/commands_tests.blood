@@ -1,11 +1,12 @@
-namespace runb
+namespace sampan
 
-priv const ENDPOINT: str = "unix:///runb/_lima/runb/sock/docker.sock"
+priv const ENDPOINT: str = "unix:///sampan/_lima/sampan/sock/docker.sock"
 priv const SOCKET: str = "host=$ENDPOINT"
-priv const OWN_CONTEXT: str = "default \nrunb $ENDPOINT\n"
+priv const OWN_CONTEXT: str = "default \nsampan $ENDPOINT\n"
 priv const CONTAINERD: str =
-r#"{"name":"runb","status":"Stopped","config":{"containerd":{"system":true}}}"#
-priv const CREATE: str = "$LIMA start --tty=false --mount-none --name=runb template:docker-rootful"
+r#"{"name":"sampan","status":"Stopped","config":{"containerd":{"system":true}}}"#
+priv const CREATE: str =
+    "$LIMA start --tty=false --mount-none --name=sampan template:docker-rootful"
 priv const CHOWN: str = r#"chown \"{{.User}}\" /run/docker.sock"#
 priv const OWN_SOCKET: str =
     ".provision += [{\"mode\":\"system\",\"script\":\"#!/bin/sh\\n$CHOWN\\n\"}]"
@@ -18,12 +19,12 @@ priv const CONTAINERD_SOURCE: str =
 priv const CONTAINERD_SUM: str = "$CONTAINERD_SHA512_HEAD$CONTAINERD_SHA512_TAIL"
 priv const CONTAINERD_DIGEST: str = "\"digest\":\"sha512:$CONTAINERD_SUM\""
 priv const CONTAINERD_PUBLISHED: str = ".images=[{$CONTAINERD_SOURCE,$CONTAINERD_DIGEST}]"
-priv const NEW_VM: str = "$LIMA start --tty=false --mount-none --name=runb"
+priv const NEW_VM: str = "$LIMA start --tty=false --mount-none --name=sampan"
 priv const CONTAINERD_DOWNLOAD: str =
     "$NEW_VM $PREBUILT --set $CONTAINERD_PUBLISHED --set $PROBE --set $MARK"
 priv const CREATE_CONTAINERD: str =
-    "$LIMA start --tty=false --mount-none --name=runb $NERDCTL --set $PROBE"
-priv const MARK: str = r#".env.runb_runtime="containerd""#
+    "$LIMA start --tty=false --mount-none --name=sampan $NERDCTL --set $PROBE"
+priv const MARK: str = r#".env.sampan_runtime="containerd""#
 priv const PREBUILT: str = "--containerd=none template:ubuntu-lts"
 priv const DOCKER_SOURCE: str =
     "\"location\":\"$DOCKER_IMAGE_URL\",\"arch\":\"$IMAGE_ARCH\""
@@ -35,13 +36,13 @@ priv const DOWNLOAD: str = "$CREATE --set $PUBLISHED --set $OWN_SOCKET"
 test "start creates a missing instance from the template and adds a docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
-        std.sys.Fs.make_dir_all("/runb/images")?
-        std.sys.write_text("/runb/images/docker-$DOCKER_IMAGE_VERSION.img", "")?
-        let images = ".images=[{\"location\":\"/runb/images/docker-$DOCKER_IMAGE_VERSION.img\"}]"
+        std.sys.Fs.make_dir_all("/sampan/images")?
+        std.sys.write_text("/sampan/images/docker-$DOCKER_IMAGE_VERSION.img", "")?
+        let images = ".images=[{\"location\":\"/sampan/images/docker-$DOCKER_IMAGE_VERSION.img\"}]"
         assert start(vm, [])? == 0
         assert transcript()? == [
             "$CREATE --set $images --set $OWN_SOCKET",
-            "docker context create runb --docker $SOCKET",
+            "docker context create sampan --docker $SOCKET",
         ]
     }
 }
@@ -50,30 +51,30 @@ test "start creates a missing instance from the published image without a builde
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
         assert start(vm, [])? == 0
-        assert transcript()? == [DOWNLOAD.clone(), "docker context create runb --docker $SOCKET"]
+        assert transcript()? == [DOWNLOAD.clone(), "docker context create sampan --docker $SOCKET"]
     }
 }
 
 test "start recreates a stopped instance that never got its image" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host(STOPPED, "default\nrunb\n")?
+        let vm = given_host(STOPPED, "default\nsampan\n")?
         assert start(vm, [])? == 0
         assert transcript()? == [
-            "$LIMA delete --force runb",
+            "$LIMA delete --force sampan",
             DOWNLOAD.clone(),
-            "docker context update runb --docker $SOCKET",
+            "docker context update sampan --docker $SOCKET",
         ]
     }
 }
 
 test "start boots a stopped instance by name and updates its docker context" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host(STOPPED, "default\nrunb\n")?
+        let vm = given_host(STOPPED, "default\nsampan\n")?
         given_disk()?
         assert start(vm, [])? == 0
         assert transcript()? == [
-            "$LIMA start --tty=false runb",
-            "docker context update runb --docker $SOCKET",
+            "$LIMA start --tty=false sampan",
+            "docker context update sampan --docker $SOCKET",
         ]
     }
 }
@@ -84,20 +85,20 @@ test "start leaves a running instance alone but still saves the docker context" 
         assert start(vm, [])? == 0
         assert transcript()? == [
             "already running",
-            "docker context create runb --docker $SOCKET",
+            "docker context create sampan --docker $SOCKET",
         ]
     }
 }
 
 test "start boots a stopped instance that has only the disk of an older lima" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host(STOPPED, "default\nrunb\n")?
-        std.sys.Fs.make_dir_all("/runb/_lima/runb")?
-        std.sys.write_text("/runb/_lima/runb/diffdisk", "")?
+        let vm = given_host(STOPPED, "default\nsampan\n")?
+        std.sys.Fs.make_dir_all("/sampan/_lima/sampan")?
+        std.sys.write_text("/sampan/_lima/sampan/diffdisk", "")?
         assert start(vm, [])? == 0
         assert transcript()? == [
-            "$LIMA start --tty=false runb",
-            "docker context update runb --docker $SOCKET",
+            "$LIMA start --tty=false sampan",
+            "docker context update sampan --docker $SOCKET",
         ]
     }
 }
@@ -109,7 +110,7 @@ test "a failed boot saves no docker context" {
         std.sys.write_text("/fake/failure", "limactl start")?
         let outcome: Option<u8> = try start(vm, [])
         assert outcome.is_none()
-        assert transcript()? == ["$LIMA start --tty=false runb"]
+        assert transcript()? == ["$LIMA start --tty=false sampan"]
     }
 }
 
@@ -117,7 +118,7 @@ test "stop shuts down a running instance" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(RUNNING, "")?
         stop(vm)?
-        assert transcript()? == ["$LIMA stop runb"]
+        assert transcript()? == ["$LIMA stop sampan"]
     }
 }
 
@@ -133,9 +134,9 @@ test "stop does nothing for a stopped or missing instance" {
 
 test "stop deletes an image builder left by an interrupted start" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host(r#"{"name":"runb-image","status":"Running"}"#, "")?
+        let vm = given_host(r#"{"name":"sampan-image","status":"Running"}"#, "")?
         stop(vm)?
-        assert transcript()? == ["$LIMA delete --force runb-image", "not running"]
+        assert transcript()? == ["$LIMA delete --force sampan-image", "not running"]
         assert status_of(builder_of(vm))? is .Missing
     }
 }
@@ -145,8 +146,8 @@ test "delete removes the instance and its docker context" {
         let vm = given_host(RUNNING, OWN_CONTEXT)?
         delete(vm)?
         assert transcript()? == [
-            "$LIMA delete --force runb",
-            "docker context rm --force runb",
+            "$LIMA delete --force sampan",
+            "docker context rm --force sampan",
         ]
     }
 }
@@ -155,13 +156,13 @@ test "delete removes a leftover docker context when the instance is gone" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", OWN_CONTEXT)?
         delete(vm)?
-        assert transcript()? == ["not created", "docker context rm --force runb"]
+        assert transcript()? == ["not created", "docker context rm --force sampan"]
     }
 }
 
 test "delete leaves other docker contexts alone" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host("", "default\nrunb-old\n")?
+        let vm = given_host("", "default\nsampan-old\n")?
         delete(vm)?
         assert transcript()? == ["not created"]
     }
@@ -169,10 +170,10 @@ test "delete leaves other docker contexts alone" {
 
 test "delete keeps a docker context that points to another VM" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let other = "runb unix:///other/_lima/runb/sock/docker.sock\n"
+        let other = "sampan unix:///other/_lima/sampan/sock/docker.sock\n"
         let vm = given_host(RUNNING, other)?
         delete(vm)?
-        assert transcript()? == ["$LIMA delete --force runb"]
+        assert transcript()? == ["$LIMA delete --force sampan"]
     }
 }
 
@@ -183,7 +184,7 @@ test "a containerd VM is started and deleted without calling docker" {
         std.sys.write_text("/fake/failure", "docker context")?
         assert start(vm, [])? == 0
         delete(vm)?
-        assert transcript()? == ["$LIMA start --tty=false runb", "$LIMA delete --force runb"]
+        assert transcript()? == ["$LIMA start --tty=false sampan", "$LIMA delete --force sampan"]
     }
 }
 
@@ -199,8 +200,8 @@ test "start downloads the published containerd image without calling docker" {
 test "start boots a containerd VM from a local image without installing containerd" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
-        std.sys.Fs.make_dir_all("/runb/images")?
-        let path = "/runb/images/containerd-$CONTAINERD_IMAGE_VERSION.img"
+        std.sys.Fs.make_dir_all("/sampan/images")?
+        let path = "/sampan/images/containerd-$CONTAINERD_IMAGE_VERSION.img"
         std.sys.write_text(path, "")?
         assert start(vm, ["--runtime", "containerd"])? == 0
         let new = "$NEW_VM $PREBUILT"
@@ -216,7 +217,7 @@ test "a failed containerd download leaves containerd to Lima" {
         assert transcript()? == [
             CONTAINERD_DOWNLOAD.clone(),
             "the published image is not available, Lima installs containerd",
-            "$LIMA delete --force runb",
+            "$LIMA delete --force sampan",
             CREATE_CONTAINERD.clone(),
         ]
     }
@@ -226,7 +227,7 @@ test "a containerd VM that never got its image is recreated as containerd" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(CONTAINERD, "default\n")?
         assert start(vm, [])? == 0
-        assert transcript()? == ["$LIMA delete --force runb", CONTAINERD_DOWNLOAD.clone()]
+        assert transcript()? == ["$LIMA delete --force sampan", CONTAINERD_DOWNLOAD.clone()]
     }
 }
 
@@ -243,15 +244,15 @@ test "a runtime other than the VM's is refused before anything changes" {
 }
 
 test "ssh passes the command through and drops only the leading separator" {
-    let args = shell_args("runb", ["--", "git", "log", "--", "file"])
-    assert args == ["shell", "runb", "git", "log", "--", "file"]
+    let args = shell_args("sampan", ["--", "git", "log", "--", "file"])
+    assert args == ["shell", "sampan", "git", "log", "--", "file"]
 }
 
 test "ssh into a stopped instance fails without running a shell" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(STOPPED, "")?
         assert ssh(vm, [])? == 1
-        assert std.sys.Stdio.Capture.stderr_text()? == "runb: not running\n"
+        assert std.sys.Stdio.Capture.stderr_text()? == "sampan: not running\n"
         assert transcript()?.is_empty()
     }
 }
@@ -266,13 +267,13 @@ test "nerdctl refuses a docker VM" {
         let vm = given_host(RUNNING, "")?
         assert nerdctl(vm, ["ps"])? == 1
         let message = std.sys.Stdio.Capture.stderr_text()?
-        assert message == "runb: the VM runs docker, use the docker CLI\n"
+        assert message == "sampan: the VM runs docker, use the docker CLI\n"
         assert transcript()?.is_empty()
     }
 }
 
 test "only the named folders are mounted into a new instance" {
-    let args = create_args("runb", VmSpec { mounts: ["/work/app:w", "/data"], image: .Template })
+    let args = create_args("sampan", VmSpec { mounts: ["/work/app:w", "/data"], image: .Template })
     assert args == [
         "start",
         "--tty=false",
@@ -280,7 +281,7 @@ test "only the named folders are mounted into a new instance" {
         "/work/app:w",
         "--mount-only",
         "/data",
-        "--name=runb",
+        "--name=sampan",
         "template:docker-rootful",
         "--set",
         OWN_SOCKET.clone(),
@@ -288,7 +289,7 @@ test "only the named folders are mounted into a new instance" {
 }
 
 test "a stopped instance keeps its mounts unless new ones are named" {
-    assert boot_args("runb", []) == ["start", "--tty=false", "runb"]
+    assert boot_args("sampan", []) == ["start", "--tty=false", "sampan"]
 }
 
 test "start refuses to change the mounts of a running instance" {
@@ -310,9 +311,9 @@ test "start accepts mounts and one known runtime" {
 
 test "start refuses an instance that is neither running nor stopped" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
-        let vm = given_host(r#"{"name":"runb","status":"Broken"}"#, "default\n")?
+        let vm = given_host(r#"{"name":"sampan","status":"Broken"}"#, "default\n")?
         assert start(vm, [])? == 1
-        assert std.sys.Stdio.Capture.stderr_text()? == "runb: cannot start, the VM is broken\n"
+        assert std.sys.Stdio.Capture.stderr_text()? == "sampan: cannot start, the VM is broken\n"
         assert transcript()?.is_empty()
     }
 }

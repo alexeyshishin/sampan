@@ -1,6 +1,6 @@
-namespace runb
+namespace sampan
 
-priv const IMAGE: str = "/runb/images/docker-$DOCKER_IMAGE_VERSION.img"
+priv const IMAGE: str = "/sampan/images/docker-$DOCKER_IMAGE_VERSION.img"
 
 test "a failed download builds the image locally and boots from it" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
@@ -12,10 +12,10 @@ test "a failed download builds the image locally and boots from it" {
         let lines = transcript()?
         assert lines.slice(0, 3) == [
             DOWNLOAD.clone(),
-            "the published image is not available, runb builds one locally",
-            "$LIMA delete --force runb",
+            "the published image is not available, sampan builds one locally",
+            "$LIMA delete --force sampan",
         ]
-        let builder = "$LIMA start --tty=false --mount-none --name=runb-image"
+        let builder = "$LIMA start --tty=false --mount-none --name=sampan-image"
         assert lines.contains("$builder template:docker-rootful --set $OWN_SOCKET")
         let boot = ".images=[{\"location\":\"$IMAGE\"}]"
         assert lines.contains("$CREATE --set $boot --set $OWN_SOCKET")

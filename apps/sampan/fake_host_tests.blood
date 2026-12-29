@@ -1,8 +1,8 @@
-namespace runb
+namespace sampan
 
-priv const LIMA: str = "env LIMA_HOME=/runb/_lima limactl"
-priv const RUNNING: str = r#"{"name":"runb","status":"Running"}"#
-priv const STOPPED: str = r#"{"name":"runb","status":"Stopped"}"#
+priv const LIMA: str = "env LIMA_HOME=/sampan/_lima limactl"
+priv const RUNNING: str = r#"{"name":"sampan","status":"Running"}"#
+priv const STOPPED: str = r#"{"name":"sampan","status":"Stopped"}"#
 
 priv layer FakeHost: std.sys.Process needs { std.sys.Fs, std.sys.Stdio } {
     fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
@@ -53,7 +53,7 @@ priv layer FakeHost: std.sys.Process needs { std.sys.Fs, std.sys.Stdio } {
 
 priv fn play_limactl(words: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let name = vm_name(words)
-    let dir = "/runb/_lima/$name"
+    let dir = "/sampan/_lima/$name"
     let disk = std.sys.Fs.read_text("$dir/disk") ?? ""
     match words[2] {
         "start" => {
@@ -86,15 +86,15 @@ priv fn play_failed_start(words: Vec<str>) needs { std.sys.Fs } fails { std.sys.
         return
     }
     let name = vm_name(words)
-    std.sys.Fs.make_dir_all("/runb/_lima/$name")?
-    std.sys.write_text("/runb/_lima/$name/$left", "")?
+    std.sys.Fs.make_dir_all("/sampan/_lima/$name")?
+    std.sys.write_text("/sampan/_lima/$name/$left", "")?
     relist(name, "Stopped")?
 }
 
 priv fn vm_name(words: Vec<str>) -> str {
     for word in words {
         let name = word.replace("--name=", "")
-        if name == "runb" || name == "runb-image" {
+        if name == "sampan" || name == "sampan-image" {
             return name
         }
     }
@@ -127,12 +127,12 @@ priv fn given_host(listing: str, contexts: str) -> Vm
     std.sys.write_text("/fake/listing", listing)?
     std.sys.write_text("/fake/contexts", contexts)?
     std.sys.write_text("/fake/stop_log", "{}")?
-    Vm { home: "/runb", name: "runb" }
+    Vm { home: "/sampan", name: "sampan" }
 }
 
 priv fn given_disk() needs { std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.Fs.make_dir_all("/runb/_lima/runb")?
-    std.sys.write_text("/runb/_lima/runb/disk", "")?
+    std.sys.Fs.make_dir_all("/sampan/_lima/sampan")?
+    std.sys.write_text("/sampan/_lima/sampan/disk", "")?
 }
 
 priv fn transcript() -> Vec<str>

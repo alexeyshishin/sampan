@@ -1,4 +1,4 @@
-namespace runb
+namespace sampan
 
 priv enum Failure {
     HomeUnset,
@@ -10,7 +10,7 @@ priv enum Failure {
 
 priv fn failure_text(failure: Failure) -> str {
     match failure {
-        .HomeUnset => "set HOME or RUNB_HOME",
+        .HomeUnset => "set HOME or SAMPAN_HOME",
         .ToolMissing { tool } => "$tool not found, install it and check PATH",
         .ToolFailed { tool, details } => "$tool failed: $details",
         .BadListing => "cannot read the output of limactl list",

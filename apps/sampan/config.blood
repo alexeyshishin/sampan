@@ -1,7 +1,7 @@
-namespace runb
+namespace sampan
 
 pub const VERSION: str = "0.1.0"
-priv const INSTANCE: str = "runb"
+priv const INSTANCE: str = "sampan"
 
 priv const DOCKER_TEMPLATE: str = "template:docker-rootful"
 priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"

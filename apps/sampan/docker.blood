@@ -1,4 +1,4 @@
-namespace runb
+namespace sampan
 
 priv fn require_docker() needs { std.sys.Process } fails { std.sys.IoError, Failure } {
     let _ = docker_contexts()?
@@ -22,7 +22,7 @@ priv fn delete_docker_context(vm: Vm)
         docker(["context", "ls", "--format", "{{.Name}} {{.DockerEndpoint}}"])?
     } catch {
         Failure.ToolMissing { .. } => {
-            std.sys.Stdio.eprintln("runb: docker not found, docker context $name was not removed")
+            std.sys.Stdio.eprintln("sampan: docker not found, docker context $name was not removed")
             return
         },
         _ => ?,

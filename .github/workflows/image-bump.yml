@@ -85,6 +85,6 @@ jobs:
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "chore(runb): use the $runtime image ${TAG##*/v}" apps/runb/config.blood
+          git commit -m "chore(sampan): use the $runtime image ${TAG##*/v}" apps/sampan/config.blood
           git pull --rebase origin main
           git push origin HEAD:main

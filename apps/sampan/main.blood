@@ -1,7 +1,7 @@
-namespace runb
+namespace sampan
 
 pub fn version_line() -> str {
-    "runb $VERSION\n"
+    "sampan $VERSION\n"
 }
 
 pub fn main() -> u8
@@ -11,7 +11,7 @@ pub fn main() -> u8
         std.sys.IoError { kind, path } => io_error_text(kind, path),
         failure => failure_text(failure),
     }
-    std.sys.Stdio.eprintln("runb: $problem")
+    std.sys.Stdio.eprintln("sampan: $problem")
     1
 }
 
@@ -23,7 +23,7 @@ priv fn run() -> u8
         std.sys.Stdio.write_out(version_line())?
         return 0
     }
-    let vm = Vm { home: runb_home()?, name: INSTANCE.clone() }
+    let vm = Vm { home: sampan_home()?, name: INSTANCE.clone() }
     match word {
         "status" => std.sys.Stdio.write_out("${status_text(status_of(vm)?)}\n")?,
         "start" => return start(vm, rest_words())?,
@@ -32,7 +32,7 @@ priv fn run() -> u8
         "ssh" => return ssh(vm, rest_words())?,
         "nerdctl" => return nerdctl(vm, rest_words())?,
         _ => {
-            std.sys.Stdio.eprintln("runb: unknown command $word")
+            std.sys.Stdio.eprintln("sampan: unknown command $word")
             return 1
         },
     }

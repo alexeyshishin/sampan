@@ -1,4 +1,4 @@
-namespace runb
+namespace sampan
 
 priv const CLEANUP: str =
 r#"set -e
@@ -12,7 +12,7 @@ sync"#
 priv const VZ_KILLED: str = "vz timeout while waiting for stop status"
 priv const QEMU_KILLED: str = "forcibly killing QEMU"
 
-priv const UNAVAILABLE: str = "the published image is not available, runb builds one locally\n"
+priv const UNAVAILABLE: str = "the published image is not available, sampan builds one locally\n"
 
 priv const CONTAINERD_UNAVAILABLE: str =
     "the published image is not available, Lima installs containerd\n"
@@ -136,7 +136,7 @@ priv fn delete_builder(vm: Vm) needs { std.sys.Process } fails { std.sys.IoError
 
 priv fn discard_builder(vm: Vm) needs { std.sys.Process, std.sys.Stdio } {
     try { delete_builder(vm)? } catch {
-        _ => std.sys.Stdio.eprintln("runb: the image builder VM is left, run runb stop"),
+        _ => std.sys.Stdio.eprintln("sampan: the image builder VM is left, run sampan stop"),
     }
 }
 

@@ -1,4 +1,4 @@
-namespace runb
+namespace sampan
 
 priv fn captured(tool: str, command: std.sys.Command) -> str
     needs { std.sys.Process }
