@@ -1,6 +1,6 @@
 namespace sampan
 
-pub const VERSION: str = "0.2.2"
+pub const VERSION: str = "0.3.0"
 priv const INSTANCE: str = "sampan"
 
 priv const DOCKER_TEMPLATE: str = "template:docker-rootful"
