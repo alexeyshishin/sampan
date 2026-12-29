@@ -1,0 +1,59 @@
+namespace sampan
+
+priv const PREFLIGHT: str = "kubectl config get-contexts -o name"
+priv const GUEST_CLUSTER: str =
+r#""clusters":[{"cluster":{"server":"https://127.0.0.1:1","certificate-authority-data":"Y2E="}}]"#
+priv const GUEST_USER: str =
+r#""users":[{"user":{"client-certificate-data":"Y3J0","client-key-data":"c2VjcmV0"}}]"#
+
+test "start without the kubernetes flag never touches kubernetes" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host(RUNNING, "default\n")?
+        assert start_command(vm, [])? == 0
+        let lines: Vec<str> = transcript()?
+        let calls = [line.clone() for line in lines if line.contains("kubectl")]
+        assert calls.is_empty()
+    }
+}
+
+test "the kubernetes flag installs k3s for docker on a free port" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host(RUNNING, "default\n")?
+        given_disk()?
+        std.sys.write_text("/fake/guest_kubeconfig", "{$GUEST_CLUSTER,$GUEST_USER}")?
+        assert start_command(vm, ["--kubernetes"])? == 0
+        let lines: Vec<str> = transcript()?
+        assert lines.contains(PREFLIGHT)
+        assert [line.clone() for line in lines if line.ends_with("\"$$port\" --docker")].len() == 1
+        let ports = [line.replace("port=", "") for line in lines if line.starts_with("port=")]
+        assert ports.len() == 1
+        assert !ports.contains("0")
+    }
+}
+
+test "a kubectl failure stops a kubernetes start before the VM is touched" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host("", "default\n")?
+        std.sys.write_text("/fake/failure", "kubectl")?
+        let outcome: Option<u8> = try start_command(vm, ["--kubernetes"])
+        assert outcome.is_none()
+        assert transcript()? == [PREFLIGHT.clone()]
+    }
+}
+
+test "the kubernetes flag refuses containerd without changing the VM" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host(CONTAINERD, "default\n")?
+        assert start_command(vm, ["--kubernetes"])? == 1
+        assert start_command(given_host("", "")?, ["--runtime", "containerd", "--kubernetes"])? == 1
+        assert transcript()? == [PREFLIGHT.clone(), PREFLIGHT.clone()]
+    }
+}
+
+test "a refused start installs no kubernetes" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host(RUNNING, "default\n")?
+        assert start_command(vm, ["--kubernetes", "--mount", "/code"])? == 1
+        assert transcript()? == [PREFLIGHT.clone()]
+    }
+}

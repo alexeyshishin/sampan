@@ -1,5 +1,5 @@
 Package {
     name: "sampan"
     entry: "sampan.main"
-    caps: [.Env, .Fs, .Process, .Stdio]
+    caps: [.Env, .Fs, .Net, .Process, .Stdio]
 }

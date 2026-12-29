@@ -5,6 +5,7 @@ priv enum Failure {
     ToolMissing { tool: str },
     ToolFailed { tool: str, details: str },
     BadListing,
+    BadKubeconfig,
     UncleanStop,
 }
 
@@ -14,6 +15,7 @@ priv fn failure_text(failure: Failure) -> str {
         .ToolMissing { tool } => "$tool not found, install it and check PATH",
         .ToolFailed { tool, details } => "$tool failed: $details",
         .BadListing => "cannot read the output of limactl list",
+        .BadKubeconfig => "cannot read the kubeconfig of the VM",
         .UncleanStop => "the image builder did not shut down cleanly, image not saved",
     }
 }

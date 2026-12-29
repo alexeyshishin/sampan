@@ -6,6 +6,10 @@ priv const INSTANCE: str = "sampan"
 priv const DOCKER_TEMPLATE: str = "template:docker-rootful"
 priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"
 
+priv const K3S_VERSION: str = "v1.37.4+k3s1"
+priv const K3S_INSTALLER: str =
+    "https://raw.githubusercontent.com/k3s-io/k3s/$K3S_VERSION/install.sh"
+
 priv const RELEASES: str = "https://github.com/alexeyshishin/sampan/releases/download"
 priv const IMAGE_ARCH: str = "aarch64"
 

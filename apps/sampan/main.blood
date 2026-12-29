@@ -5,7 +5,7 @@ pub fn version_line() -> str {
 }
 
 pub fn main() -> u8
-    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    needs { std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio }
 {
     let problem = try { return run()? } catch {
         std.sys.IoError { kind, path } => io_error_text(kind, path),
@@ -16,7 +16,7 @@ pub fn main() -> u8
 }
 
 priv fn run() -> u8
-    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    needs { std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     let .Some(word) = std.sys.Env.arg(0) else {
@@ -26,7 +26,7 @@ priv fn run() -> u8
     let vm = Vm { home: sampan_home()?, name: INSTANCE.clone() }
     match word {
         "status" => std.sys.Stdio.write_out("${status_text(status_of(vm)?)}\n")?,
-        "start" => return start(vm, rest_words())?,
+        "start" => return start_command(vm, rest_words())?,
         "stop" => stop(vm)?,
         "delete" => delete(vm)?,
         "ssh" => return ssh(vm, rest_words())?,

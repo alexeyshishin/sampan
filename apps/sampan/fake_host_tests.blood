@@ -14,6 +14,9 @@ priv layer FakeHost: std.sys.Process needs { std.sys.Fs, std.sys.Stdio } {
             answer = std.sys.Fs.read_text("/fake/contexts") ?? ""
         } else {
             std.sys.Stdio.write_out("$line\n")?
+            if line.ends_with("config view --raw -o json") {
+                answer = std.sys.Fs.read_text("/fake/guest_kubeconfig") ?? ""
+            }
         }
         let code: u8 = 0
         let failure = std.sys.Fs.read_text("/fake/failure") ?? ""

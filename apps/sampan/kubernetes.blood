@@ -1,0 +1,99 @@
+namespace sampan
+
+priv const KUBERNETES_FLAG: str = "--kubernetes"
+
+priv const K3S_SETUP: str =
+r#"set -eu
+if [ ! -f /etc/systemd/system/k3s.service ]; then
+    if ! command -v socat >/dev/null; then
+        apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq socat >/dev/null
+    fi
+    script=$(mktemp)
+    curl -fsSL "$installer" -o "$script"
+    INSTALL_K3S_VERSION="$version" INSTALL_K3S_SKIP_START=true sh "$script" server \
+        --write-kubeconfig-mode 644 --disable=traefik --https-listen-port "$port" --docker
+    rm -f "$script"
+fi
+up() {
+    timeout 300 systemctl enable --now --quiet k3s || return 1
+    for _ in $(seq 1 60); do
+        k3s kubectl wait --for=condition=Ready node --all --timeout=2s >/dev/null 2>&1 &&
+            return 0
+        sleep 2
+    done
+    return 1
+}
+if ! up; then
+    journalctl -u k3s --no-pager -n 20 >&2
+    exit 1
+fi
+"#
+
+priv fn start_command(vm: Vm, words: Vec<str>) -> u8
+    needs { std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError, Failure }
+{
+    let rest = without_kubernetes_flag(words)
+    if rest.len() == words.len() {
+        return start(vm, rest)?
+    }
+    require_kubectl()?
+    if runtime_to_start(vm, rest)? == .Containerd {
+        std.sys.Stdio.eprintln("sampan: --kubernetes does not support containerd yet")
+        return 1
+    }
+    let code = start(vm, rest)?
+    if code == 0 {
+        install_kubernetes(vm)?
+        save_kube_context(vm)?
+    }
+    code
+}
+
+priv fn without_kubernetes_flag(words: Vec<str>) -> Vec<str> {
+    let kept: Vec<str> = []
+    for word in words {
+        if word != KUBERNETES_FLAG {
+            kept.push(word.clone())
+        }
+    }
+    kept
+}
+
+priv fn require_kubectl() needs { std.sys.Process } fails { std.sys.IoError, Failure } {
+    let _ = kubectl(["config", "get-contexts", "-o", "name"])?
+}
+
+priv fn runtime_to_start(vm: Vm, words: Vec<str>) -> Runtime
+    needs { std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    let found = instance_of(vm)?
+    if !(vm_status(found) is .Missing) {
+        return runtime_of(found)
+    }
+    match start_options(words) {
+        .Some(options) => options.runtime ?? .Docker,
+        .None => .Docker,
+    }
+}
+
+priv fn free_port() -> u16
+    needs { std.sys.Net }
+    fails { std.sys.IoError }
+{
+    let address = std.sys.SocketAddr.localhost(0)
+    let socket = std.sys.Net.listen(address, std.sys.ListenOptions {})?
+    let port: Result<u16, std.sys.IoError> = try std.sys.Net.local_port(socket)
+    std.sys.Net.close(move socket)?
+    port?
+}
+
+priv fn install_kubernetes(vm: Vm)
+    needs { std.sys.Net, std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    let settings = "version=$K3S_VERSION\ninstaller=$K3S_INSTALLER\nport=${free_port()?}"
+    run_as_root(vm, "$settings\n$K3S_SETUP")?
+}
