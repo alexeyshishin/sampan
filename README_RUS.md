@@ -2,7 +2,9 @@
 
 [English version](README.md)
 
-Docker без Docker Desktop. runb поднимает Linux VM через [Lima](https://lima-vm.io) и запускает в ней Docker. Работает на macOS и Linux.
+Быстрый Docker без Docker Desktop, написан на [Blood](https://github.com/anomalyco/blood). Новая VM готова примерно за 5 секунд, в 4 раза быстрее Colima (замер на arm64 Mac, образ уже скачан).
+
+runb поднимает Linux VM через [Lima](https://lima-vm.io) и запускает в ней Docker. Работает на macOS и Linux.
 
 ## Установка
 
