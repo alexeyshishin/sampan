@@ -6,6 +6,7 @@ root=
 loop=
 failures=0
 detail=
+runtime=docker
 
 die() {
     echo "check.sh: $*" >&2
@@ -166,6 +167,26 @@ no_markers() {
     return 1
 }
 
+present() {
+    [[ -s $1 ]]
+}
+
+check_docker() {
+    rule "no docker engine-id" absent "$root/var/lib/docker/engine-id"
+    rule "docker.service is enabled" unit_enabled docker.service
+    rule "docker.socket is enabled" unit_enabled docker.socket
+}
+
+check_containerd() {
+    rule "nerdctl is installed" present "$root/usr/local/bin/nerdctl"
+    rule "containerd is configured" present "$root/etc/containerd/config.toml"
+    rule "buildkit is configured" present "$root/etc/buildkit/buildkitd.toml"
+    rule "no container state" no_files "$root"/var/lib/{containerd,buildkit,nerdctl,cni}
+    rule "containerd.service is enabled" unit_enabled containerd.service
+    rule "buildkit.service is enabled" unit_enabled buildkit.service
+    rule "stargz-snapshotter.service is enabled" unit_enabled stargz-snapshotter.service
+}
+
 check_files() {
     rule "no login users" no_login_users
     rule "/home is empty" empty_home
@@ -173,14 +194,12 @@ check_files() {
     rule "no SSH host keys" no_files "$root"/etc/ssh/ssh_host_*
     rule "machine-id is empty" empty_machine_id
     rule "no cloud-init instance data" no_files "$root/var/lib/cloud/instances"
-    rule "no docker engine-id" absent "$root/var/lib/docker/engine-id"
     rule "no /root/.docker" absent "$root/root/.docker"
     rule "no apt logs" no_files "$root/var/log/apt"
     rule "no cloud-init logs" no_files "$root"/var/log/cloud-init*
     rule "no journal" no_files "$root/var/log/journal"
     rule "no snapd" absent "$root/usr/lib/snapd"
-    rule "docker.service is enabled" unit_enabled docker.service
-    rule "docker.socket is enabled" unit_enabled docker.socket
+    "check_$runtime"
 }
 
 main() {
@@ -194,6 +213,10 @@ main() {
         load_markers "$2"
     fi
     print_digest "$1"
+    if [[ ${1##*/} == runb-containerd-* ]]; then
+        runtime=containerd
+    fi
+    echo "runtime: $runtime"
     qemu-img convert -O raw "$1" "$work/disk.raw"
     mount_image
     check_files
