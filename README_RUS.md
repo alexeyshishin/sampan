@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-Быстрый Docker без Docker Desktop, написан на [Blood](https://github.com/anomalyco/blood). Новая VM с Docker готова примерно за 5 секунд, в 4 раза быстрее Colima (замер на arm64 Mac, образ уже скачан).
+Быстрый Docker без Docker Desktop, написан на [Blood](https://github.com/anomalyco/blood). Новая VM с Docker готова примерно за 7 секунд, в 5 раз быстрее Colima (замер на arm64 Mac, образ уже скачан).
 
 sampan поднимает Linux VM через [Lima](https://lima-vm.io) и запускает в ней Docker или containerd. Работает на macOS и Linux.
 
