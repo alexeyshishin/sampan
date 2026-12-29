@@ -2,6 +2,11 @@ namespace runb
 
 priv const TEMPLATE: str = "template:docker-rootful"
 
+priv const SOCKET_OWNER: str =
+r#"#!/bin/sh
+chown "{{.User}}" /run/docker.sock
+"#
+
 @derive(std.Json)
 priv struct Instance {
     priv name: str,
@@ -109,6 +114,9 @@ priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
         args.push("--set")
         args.push(".images=[{\"location\":$location}]")
     }
+    let script = std.json.encode(SOCKET_OWNER)
+    args.push("--set")
+    args.push(".provision += [{\"mode\":\"system\",\"script\":$script}]")
     args
 }
 

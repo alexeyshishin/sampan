@@ -10,7 +10,7 @@ test "the first start saves the cleaned disk of the builder and boots from it" {
         assert status_of(builder_of(vm))? is .Missing
         assert status_of(vm)? is .Running
         let boot = ".images=[{\"location\":\"$IMAGE\"}]"
-        let create = "$CREATE --set $boot"
+        let create = "$CREATE --set $boot --set $OWN_SOCKET"
         assert transcript()?.contains(create)
     }
 }
