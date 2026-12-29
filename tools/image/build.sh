@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly BASE_URL=https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215
-readonly BASE_FILE=ubuntu-26.04-minimal-cloudimg-arm64.img
-readonly BASE_SHA256=a5c9c84c6b89a67016c83631a0007570cf47c8ad19c35721ec33c0b8a699a867
+readonly BASE_URL=https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261211
+readonly BASE_FILE=ubuntu-24.04-minimal-cloudimg-arm64.img
+readonly BASE_SHA256=7796da5675bf13d2a9b7308b51b655433c4d405b5740994c75bab60ecb72b200
 readonly DOCKER_VERSION=29.10.2
 readonly NERDCTL_VERSION=2.4.5
 readonly NERDCTL_SHA256=e2636e401c24b35f5bd918bc233c5a018717c2531f72e4b323f8fe79ffae715e
@@ -12,6 +12,8 @@ readonly OUTPUT_DIR=/var/tmp/sampan-image
 readonly DOCKER_UNITS=(docker.service docker.socket containerd.service)
 readonly CONTAINERD_UNITS=(containerd.service buildkit.service stargz-snapshotter.service)
 readonly UNWANTED=(snapd lxd-installer)
+readonly UNUSED_MODULES=(sound drivers/media drivers/gpu drivers/iio drivers/infiniband
+    drivers/hwmon drivers/staging drivers/net/ethernet drivers/net/wireless)
 
 work=
 root=
@@ -161,6 +163,18 @@ remove_unwanted_packages() {
     in_chroot apt-get purge -y -qq "${UNWANTED[@]}"
 }
 
+trim_kernel() {
+    local modules version path
+    for modules in "${root:?}"/usr/lib/modules/*; do
+        version=${modules##*/}
+        rm -rf "${root:?}/usr/lib/firmware/${version:?}"
+        for path in "${UNUSED_MODULES[@]}"; do
+            rm -rf "${modules:?}/kernel/${path:?}"
+        done
+        in_chroot depmod "$version"
+    done
+}
+
 verify_docker() {
     local binary reported
     for binary in docker dockerd; do
@@ -223,6 +237,7 @@ main() {
     enter_chroot
     "install_$runtime"
     remove_unwanted_packages
+    trim_kernel
     "verify_$runtime"
     leave_chroot
     remove_build_traces
