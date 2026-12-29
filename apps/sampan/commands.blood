@@ -1,7 +1,7 @@
 namespace sampan
 
 priv const START_USAGE: str =
-    "sampan: usage: sampan start [--runtime docker|containerd] [--mount PATH[:w]]..."
+r#"sampan: usage: sampan start [--runtime docker|containerd] [--mount PATH[:w]]... [--kubernetes]"#
 
 priv struct StartOptions {
     priv runtime: Option<Runtime>,
