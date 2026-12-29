@@ -8,7 +8,7 @@ readonly DOCKER_VERSION=29.10.2
 readonly NERDCTL_VERSION=2.4.5
 readonly NERDCTL_SHA256=e2636e401c24b35f5bd918bc233c5a018717c2531f72e4b323f8fe79ffae715e
 readonly NERDCTL_RELEASES=https://github.com/containerd/nerdctl/releases/download
-readonly OUTPUT_DIR=/var/tmp/runb-image
+readonly OUTPUT_DIR=/var/tmp/sampan-image
 readonly DOCKER_UNITS=(docker.service docker.socket containerd.service)
 readonly CONTAINERD_UNITS=(containerd.service buildkit.service stargz-snapshotter.service)
 readonly UNWANTED=(snapd lxd-installer)
@@ -211,13 +211,13 @@ main() {
     local runtime=${2:-docker}
     [[ -n $1 && ($runtime == docker || $runtime == containerd) ]] || die "$usage"
     ((EUID == 0)) || die "run as root"
-    local name=runb-$runtime-$1-arm64.qcow2
+    local name=sampan-$runtime-$1-arm64.qcow2
     umask 022
     trap cleanup EXIT
     install_host_packages
     mkdir -p "$OUTPUT_DIR"
     rm -f "$OUTPUT_DIR/$name" "$OUTPUT_DIR/$name.sha512sum"
-    work=$(mktemp -d /var/tmp/runb-build.XXXXXX)
+    work=$(mktemp -d /var/tmp/sampan-build.XXXXXX)
     unpack_base_image
     mount_image
     enter_chroot

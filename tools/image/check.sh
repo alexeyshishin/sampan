@@ -208,12 +208,12 @@ main() {
     [[ -f $1 && -r $1 ]] || die "cannot read the image"
     trap cleanup EXIT
     install_host_packages
-    work=$(mktemp -d /var/tmp/runb-check.XXXXXX)
+    work=$(mktemp -d /var/tmp/sampan-check.XXXXXX)
     if (($# == 2)); then
         load_markers "$2"
     fi
     print_digest "$1"
-    if [[ ${1##*/} == runb-containerd-* ]]; then
+    if [[ ${1##*/} == sampan-containerd-* ]]; then
         runtime=containerd
     fi
     echo "runtime: $runtime"

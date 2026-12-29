@@ -43,10 +43,10 @@ jobs:
               exit 1
             fi
           fi
-          name=runb-$RUNTIME-$version-arm64.qcow2
+          name=sampan-$RUNTIME-$version-arm64.qcow2
           {
             echo "VERSION=$version"
-            echo "IMAGE=/var/tmp/runb-image/$name"
+            echo "IMAGE=/var/tmp/sampan-image/$name"
           } >>"$GITHUB_ENV"
 
       - name: Write the markers
@@ -108,7 +108,7 @@ jobs:
           [[ -n $pinned ]]
           file=${IMAGE##*/}
           cat >"$RUNNER_TEMP/notes.md" <<EOF
-          Guest VM image for runb, arm64, with $product $pinned.
+          Guest VM image for sampan, arm64, with $product $pinned.
 
           This project is not affiliated with or endorsed by Canonical.
 
@@ -119,4 +119,4 @@ jobs:
           EOF
           gh release create "$TAG" "$IMAGE" "$IMAGE.sha512sum" \
             --repo "$GITHUB_REPOSITORY" --draft --latest=false --verify-tag \
-            --title "runb $RUNTIME guest image $VERSION (arm64)" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "sampan $RUNTIME guest image $VERSION (arm64)" --notes-file "$RUNNER_TEMP/notes.md"
