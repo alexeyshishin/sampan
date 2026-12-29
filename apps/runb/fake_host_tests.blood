@@ -104,8 +104,17 @@ priv fn vm_name(words: Vec<str>) -> str {
 priv fn relist(name: str, status: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let listing = std.sys.Fs.read_text("/fake/listing") ?? ""
     let entries = [e.clone() for e in listing.lines() if !e.contains("\"$name\"")]
+    let known = [
+        e.replace("\"Stopped\"", "\"$status\"").replace("\"Running\"", "\"$status\"")
+        for e in listing.lines() if e.contains("\"$name\"")
+    ]
     if !status.is_empty() {
-        entries.push("{\"name\":\"$name\",\"status\":\"$status\"}")
+        if known.is_empty() {
+            entries.push("{\"name\":\"$name\",\"status\":\"$status\"}")
+        }
+        for entry in known {
+            entries.push(entry.clone())
+        }
     }
     std.sys.write_text("/fake/listing", std.text.join(entries, "\n"))?
 }

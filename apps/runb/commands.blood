@@ -8,8 +8,12 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
         std.sys.Stdio.eprintln("runb: usage: runb start [--mount PATH[:w]]...")
         return 1
     }
-    require_docker()?
-    match status_of(vm)? {
+    let found = instance_of(vm)?
+    let runtime = runtime_of(found)
+    if runtime == .Docker {
+        require_docker()?
+    }
+    match vm_status(found) {
         .Missing => create_from_image(vm, mounts)?,
         .Stopped => if never_downloaded(vm)? {
             destroy(vm)?
@@ -28,7 +32,9 @@ priv fn start(vm: Vm, words: Vec<str>) -> u8
             return 1
         },
     }
-    save_docker_context(vm)?
+    if runtime == .Docker {
+        save_docker_context(vm)?
+    }
     0
 }
 
@@ -54,12 +60,16 @@ priv fn delete(vm: Vm)
     fails { std.sys.IoError, Failure }
 {
     delete_builder(vm)?
-    if status_of(vm)? is .Missing {
+    let found = instance_of(vm)?
+    let runtime = runtime_of(found)
+    if vm_status(found) is .Missing {
         std.sys.Stdio.write_out("not created\n")?
     } else {
         destroy(vm)?
     }
-    delete_docker_context(vm)?
+    if runtime == .Docker {
+        delete_docker_context(vm)?
+    }
 }
 
 priv fn stop(vm: Vm)

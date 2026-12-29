@@ -4,13 +4,23 @@ test "the status is taken from the line of the named instance" {
     let listing =
     r#"{"name":"other","status":"Running","cpus":4}
     {"name":"runb","status":"Stopped","cpus":2} "#
-    assert listed_status(listing, "runb")? is .Stopped
+    assert vm_status(listed_instance(listing, "runb")?) is .Stopped
 }
 
 test "an instance missing from the listing is not created" {
     let listing = r#"{"name":"runb-old","status":"Running"}"#
-    assert listed_status(listing, "runb")? is .Missing
-    assert listed_status("", "runb")? is .Missing
+    assert vm_status(listed_instance(listing, "runb")?) is .Missing
+    assert vm_status(listed_instance("", "runb")?) is .Missing
+}
+
+test "only a system containerd makes it a containerd instance" {
+    let system = r#"{"name":"runb","status":"Running","config":{"containerd":{"system":true}}}"#
+    let user = r#"{"name":"runb","status":"Running","config":{"containerd":{"system":false}}}"#
+    let bare = r#"{"name":"runb","status":"Broken"}"#
+    assert runtime_of(listed_instance(system, "runb")?) == .Containerd
+    assert runtime_of(listed_instance(user, "runb")?) == .Docker
+    assert runtime_of(listed_instance(bare, "runb")?) == .Docker
+    assert runtime_of(listed_instance("", "runb")?) == .Docker
 }
 
 test "RUNB_HOME moves the lima home away from the user's one" {

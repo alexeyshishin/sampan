@@ -3,6 +3,8 @@ namespace runb
 priv const ENDPOINT: str = "unix:///runb/_lima/runb/sock/docker.sock"
 priv const SOCKET: str = "host=$ENDPOINT"
 priv const OWN_CONTEXT: str = "default \nrunb $ENDPOINT\n"
+priv const CONTAINERD: str =
+r#"{"name":"runb","status":"Stopped","config":{"containerd":{"system":true}}}"#
 priv const CREATE: str = "$LIMA start --tty=false --mount-none --name=runb template:docker-rootful"
 priv const CHOWN: str = r#"chown \"{{.User}}\" /run/docker.sock"#
 priv const OWN_SOCKET: str =
@@ -158,6 +160,17 @@ test "delete keeps a docker context that points to another VM" {
         let vm = given_host(RUNNING, other)?
         delete(vm)?
         assert transcript()? == ["$LIMA delete --force runb"]
+    }
+}
+
+test "a containerd VM is started and deleted without calling docker" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host(CONTAINERD, OWN_CONTEXT)?
+        given_disk()?
+        std.sys.write_text("/fake/failure", "docker context")?
+        assert start(vm, [])? == 0
+        delete(vm)?
+        assert transcript()? == ["$LIMA start --tty=false runb", "$LIMA delete --force runb"]
     }
 }
 
