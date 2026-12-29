@@ -18,6 +18,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.26
+      - name: Install Blood
+        env:
+          BLOOD_VERSION: 0.0.26
+        run: |
+          source=https://raw.githubusercontent.com/anomalyco/blood
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/install.sh" \
+            "$source/v$BLOOD_VERSION/tools/install/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --root "$HOME/.blood" --version "$BLOOD_VERSION"
+          echo "$HOME/.blood/bin" >>"$GITHUB_PATH"
       - run: .githooks/pre-commit
       - run: blood build runb.main -o runb
