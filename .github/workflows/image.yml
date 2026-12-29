@@ -38,10 +38,10 @@ jobs:
               exit 1
             fi
           fi
-          name=runb-docker-$version-arm64.qcow2
+          name=sampan-docker-$version-arm64.qcow2
           {
             echo "VERSION=$version"
-            echo "IMAGE=/var/tmp/runb-image/$name"
+            echo "IMAGE=/var/tmp/sampan-image/$name"
           } >>"$GITHUB_ENV"
 
       - name: Write the markers
@@ -97,7 +97,7 @@ jobs:
           [[ -n $docker ]]
           file=${IMAGE##*/}
           cat >"$RUNNER_TEMP/notes.md" <<EOF
-          Guest VM image for runb, arm64, with Docker $docker.
+          Guest VM image for sampan, arm64, with Docker $docker.
 
           This project is not affiliated with or endorsed by Canonical.
 
@@ -108,4 +108,4 @@ jobs:
           EOF
           gh release create "$TAG" "$IMAGE" "$IMAGE.sha512sum" \
             --repo "$GITHUB_REPOSITORY" --draft --latest=false --verify-tag \
-            --title "runb guest image $VERSION (arm64)" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "sampan guest image $VERSION (arm64)" --notes-file "$RUNNER_TEMP/notes.md"

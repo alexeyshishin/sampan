@@ -5,7 +5,7 @@ readonly BASE_URL=https://cloud-images.ubuntu.com/minimal/releases/resolute/rele
 readonly BASE_FILE=ubuntu-26.04-minimal-cloudimg-arm64.img
 readonly BASE_SHA256=a5c9c84c6b89a67016c83631a0007570cf47c8ad19c35721ec33c0b8a699a867
 readonly DOCKER_VERSION=29.10.2
-readonly OUTPUT_DIR=/var/tmp/runb-image
+readonly OUTPUT_DIR=/var/tmp/sampan-image
 readonly UNITS=(docker.service docker.socket containerd.service)
 
 work=
@@ -156,13 +156,13 @@ write_output() {
 main() {
     [[ $# -eq 1 && -n $1 ]] || die "usage: build.sh <version>"
     ((EUID == 0)) || die "run as root"
-    local name=runb-docker-$1-arm64.qcow2
+    local name=sampan-docker-$1-arm64.qcow2
     umask 022
     trap cleanup EXIT
     install_host_packages
     mkdir -p "$OUTPUT_DIR"
     rm -f "$OUTPUT_DIR/$name" "$OUTPUT_DIR/$name.sha512sum"
-    work=$(mktemp -d /var/tmp/runb-build.XXXXXX)
+    work=$(mktemp -d /var/tmp/sampan-build.XXXXXX)
     unpack_base_image
     mount_image
     enter_chroot
