@@ -13,11 +13,25 @@ priv const PROBE_MODE: str = "\"mode\":\"readiness\""
 priv const PROBE_SCRIPT: str = "\"script\":\"#!/bin/sh\\nsudo nerdctl info >/dev/null\\n\""
 priv const PROBE: str = ".probes += [{$PROBE_MODE,$PROBE_SCRIPT,\"hint\":\"containerd\"}]"
 priv const NERDCTL: str = "--containerd=system template:ubuntu-lts"
+priv const CONTAINERD_FILE: str =
+    "runb-containerd-$CONTAINERD_IMAGE_VERSION-arm64.qcow2"
+priv const CONTAINERD_URL: str =
+    "$RELEASES/containerd-image/v$CONTAINERD_IMAGE_VERSION/$CONTAINERD_FILE"
+priv const CONTAINERD_HEAD: str =
+"6426270f818b16bdaf7348db9e098a3550d68c8b15aa50842aa0b2a18fce7a3e"
+priv const CONTAINERD_TAIL: str =
+"73e611ec511a2118c2fc9c8b3f03e8633e1eb9e51ea42e34d1f29d512fa8d4f5"
+priv const CONTAINERD_SOURCE: str = "\"location\":\"$CONTAINERD_URL\",\"arch\":\"aarch64\""
+priv const CONTAINERD_DIGEST: str = "\"digest\":\"sha512:$CONTAINERD_HEAD$CONTAINERD_TAIL\""
+priv const CONTAINERD_PUBLISHED: str = ".images=[{$CONTAINERD_SOURCE,$CONTAINERD_DIGEST}]"
+priv const NEW_VM: str = "$LIMA start --tty=false --mount-none --name=runb"
+priv const CONTAINERD_DOWNLOAD: str =
+    "$NEW_VM $PREBUILT --set $CONTAINERD_PUBLISHED --set $PROBE --set $MARK"
 priv const CREATE_CONTAINERD: str =
     "$LIMA start --tty=false --mount-none --name=runb $NERDCTL --set $PROBE"
 priv const MARK: str = r#".env.runb_runtime="containerd""#
 priv const PREBUILT: str = "--containerd=none template:ubuntu-lts"
-priv const RELEASE: str = "https://github.com/alexeyshishin/runb/releases/download/image/v"
+priv const RELEASE: str = "$RELEASES/image/v"
 priv const QCOW2: str = "$RELEASE$IMAGE_VERSION/runb-docker-$IMAGE_VERSION-arm64.qcow2"
 priv const SUM_HEAD: str =
 "3642b751b319b9f0e934294de31c96c4cb39a36840f777335a2900f7f574df38"
@@ -182,12 +196,12 @@ test "a containerd VM is started and deleted without calling docker" {
     }
 }
 
-test "start creates a containerd VM without calling docker" {
+test "start downloads the published containerd image without calling docker" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host("", "default\n")?
         std.sys.write_text("/fake/failure", "docker context")?
         assert start(vm, ["--runtime", "containerd"])? == 0
-        assert transcript()? == [CREATE_CONTAINERD.clone()]
+        assert transcript()? == [CONTAINERD_DOWNLOAD.clone()]
     }
 }
 
@@ -198,9 +212,22 @@ test "start boots a containerd VM from a local image without installing containe
         let path = "/runb/images/containerd-$CONTAINERD_IMAGE_VERSION.img"
         std.sys.write_text(path, "")?
         assert start(vm, ["--runtime", "containerd"])? == 0
-        let new = "$LIMA start --tty=false --mount-none --name=runb $PREBUILT"
+        let new = "$NEW_VM $PREBUILT"
         let images = ".images=[{\"location\":\"$path\"}]"
         assert transcript()? == ["$new --set $images --set $PROBE --set $MARK"]
+    }
+}
+
+test "a failed containerd download leaves containerd to Lima" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_failing_download("lima.yaml")?
+        assert start(vm, ["--runtime", "containerd"])? == 0
+        assert transcript()? == [
+            CONTAINERD_DOWNLOAD.clone(),
+            "the published image is not available, Lima installs containerd",
+            "$LIMA delete --force runb",
+            CREATE_CONTAINERD.clone(),
+        ]
     }
 }
 
@@ -208,7 +235,7 @@ test "a containerd VM that never got its image is recreated as containerd" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
         let vm = given_host(CONTAINERD, "default\n")?
         assert start(vm, [])? == 0
-        assert transcript()? == ["$LIMA delete --force runb", CREATE_CONTAINERD.clone()]
+        assert transcript()? == ["$LIMA delete --force runb", CONTAINERD_DOWNLOAD.clone()]
     }
 }
 

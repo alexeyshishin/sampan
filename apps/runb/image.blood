@@ -22,13 +22,23 @@ priv const PUBLISHED_SHA512_TAIL: str =
 
 priv const UNAVAILABLE: str = "the published image is not available, runb builds one locally\n"
 
+priv const CONTAINERD_SHA512_HEAD: str =
+"6426270f818b16bdaf7348db9e098a3550d68c8b15aa50842aa0b2a18fce7a3e"
+
+priv const CONTAINERD_SHA512_TAIL: str =
+"73e611ec511a2118c2fc9c8b3f03e8633e1eb9e51ea42e34d1f29d512fa8d4f5"
+
+priv const CONTAINERD_UNAVAILABLE: str =
+    "the published image is not available, Lima installs containerd\n"
+
 priv fn create_from_image(vm: Vm, mounts: Vec<str>)
     needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     let path = image_path(vm.home)
     if !std.sys.Fs.exists(path)? {
-        if created_from_published(vm, mounts)? {
+        let spec = VmSpec { mounts: mounts.clone(), image: published_image() }
+        if created_from_published(vm, spec, UNAVAILABLE)? {
             return
         }
         build_image(vm, path)?
@@ -37,35 +47,48 @@ priv fn create_from_image(vm: Vm, mounts: Vec<str>)
 }
 
 priv fn create_containerd(vm: Vm, mounts: Vec<str>)
-    needs { std.sys.Fs, std.sys.Process }
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     let path = containerd_image_path(vm.home)
-    let image: ImageSource = if std.sys.Fs.exists(path)? {
-        .LocalFile { path }
-    } else {
-        .Template
+    let runtime: Runtime = .Containerd
+    if std.sys.Fs.exists(path)? {
+        create(vm, VmSpec { mounts: mounts.clone(), image: .LocalFile { path }, runtime })?
+        return
     }
-    create(vm, VmSpec { mounts: mounts.clone(), image, runtime: .Containerd })?
+    let image = published_containerd_image()
+    let spec = VmSpec { mounts: mounts.clone(), image, runtime }
+    if !created_from_published(vm, spec, CONTAINERD_UNAVAILABLE)? {
+        create(vm, VmSpec { mounts: mounts.clone(), image: .Template, runtime })?
+    }
 }
 
-priv fn created_from_published(vm: Vm, mounts: Vec<str>) -> bool
+priv fn created_from_published(vm: Vm, spec: VmSpec, fallback: str) -> bool
     needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }
 {
     try {
-        create(vm, VmSpec { mounts: mounts.clone(), image: published_image() })?
+        create(vm, spec)?
         true
     } catch {
         Failure.ToolFailed { tool, details } => {
             if !download_failed(vm)? {
                 fail .ToolFailed { tool, details }
             }
-            std.sys.Stdio.write_out(UNAVAILABLE)?
+            std.sys.Stdio.write_out(fallback)?
             destroy(vm)?
             false
         },
         _ => ?,
+    }
+}
+
+priv fn published_containerd_image() -> ImageSource {
+    let file = "runb-containerd-$CONTAINERD_IMAGE_VERSION-arm64.qcow2"
+    .Published {
+        url: "$RELEASES/containerd-image/v$CONTAINERD_IMAGE_VERSION/$file",
+        arch: "aarch64",
+        digest: "sha512:$CONTAINERD_SHA512_HEAD$CONTAINERD_SHA512_TAIL",
     }
 }
 

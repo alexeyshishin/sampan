@@ -49,7 +49,7 @@ Docker is the default. To get containerd with [nerdctl](https://github.com/conta
 
 ## Good to know
 
-With Docker, the first start downloads a disk image, about 525 MB. A ready image exists for arm64 only. On x86_64 runb should build one itself, but this is not tested yet. With containerd, the first start downloads Ubuntu and nerdctl, about 1.2 GB on arm64.
+The first start downloads a disk image, about 525 MB for Docker and 670 MB for containerd. Ready images exist for arm64 only. On x86_64, runb should build the Docker image itself and let Lima install containerd, but neither is tested yet.
 
 Everything is stored in `~/.runb`, set `RUNB_HOME` to move it.
 
