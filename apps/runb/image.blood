@@ -36,6 +36,19 @@ priv fn create_from_image(vm: Vm, mounts: Vec<str>)
     create(vm, VmSpec { mounts: mounts.clone(), image: .LocalFile { path } })?
 }
 
+priv fn create_containerd(vm: Vm, mounts: Vec<str>)
+    needs { std.sys.Fs, std.sys.Process }
+    fails { std.sys.IoError, Failure }
+{
+    let path = containerd_image_path(vm.home)
+    let image: ImageSource = if std.sys.Fs.exists(path)? {
+        .LocalFile { path }
+    } else {
+        .Template
+    }
+    create(vm, VmSpec { mounts: mounts.clone(), image, runtime: .Containerd })?
+}
+
 priv fn created_from_published(vm: Vm, mounts: Vec<str>) -> bool
     needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
     fails { std.sys.IoError, Failure }

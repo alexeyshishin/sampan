@@ -13,10 +13,13 @@ test "an instance missing from the listing is not created" {
     assert vm_status(listed_instance("", "runb")?) is .Missing
 }
 
-test "only a system containerd makes it a containerd instance" {
+test "a system containerd or the runb mark makes it a containerd instance" {
     let system = r#"{"name":"runb","status":"Running","config":{"containerd":{"system":true}}}"#
     let user = r#"{"name":"runb","status":"Running","config":{"containerd":{"system":false}}}"#
     let bare = r#"{"name":"runb","status":"Broken"}"#
+    let marked =
+    r#"{"name":"runb","status":"Running","config":{"env":{"runb_runtime":"containerd"}}}"#
+    assert runtime_of(listed_instance(marked, "runb")?) == .Containerd
     assert runtime_of(listed_instance(system, "runb")?) == .Containerd
     assert runtime_of(listed_instance(user, "runb")?) == .Docker
     assert runtime_of(listed_instance(bare, "runb")?) == .Docker

@@ -15,6 +15,8 @@ priv const PROBE: str = ".probes += [{$PROBE_MODE,$PROBE_SCRIPT,\"hint\":\"conta
 priv const NERDCTL: str = "--containerd=system template:ubuntu-lts"
 priv const CREATE_CONTAINERD: str =
     "$LIMA start --tty=false --mount-none --name=runb $NERDCTL --set $PROBE"
+priv const MARK: str = r#".env.runb_runtime="containerd""#
+priv const PREBUILT: str = "--containerd=none template:ubuntu-lts"
 priv const RELEASE: str = "https://github.com/alexeyshishin/runb/releases/download/image/v"
 priv const QCOW2: str = "$RELEASE$IMAGE_VERSION/runb-docker-$IMAGE_VERSION-arm64.qcow2"
 priv const SUM_HEAD: str =
@@ -186,6 +188,19 @@ test "start creates a containerd VM without calling docker" {
         std.sys.write_text("/fake/failure", "docker context")?
         assert start(vm, ["--runtime", "containerd"])? == 0
         assert transcript()? == [CREATE_CONTAINERD.clone()]
+    }
+}
+
+test "start boots a containerd VM from a local image without installing containerd" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost } {
+        let vm = given_host("", "default\n")?
+        std.sys.Fs.make_dir_all("/runb/images")?
+        let path = "/runb/images/containerd-$CONTAINERD_IMAGE_VERSION.img"
+        std.sys.write_text(path, "")?
+        assert start(vm, ["--runtime", "containerd"])? == 0
+        let new = "$LIMA start --tty=false --mount-none --name=runb $PREBUILT"
+        let images = ".images=[{\"location\":\"$path\"}]"
+        assert transcript()? == ["$new --set $images --set $PROBE --set $MARK"]
     }
 }
 

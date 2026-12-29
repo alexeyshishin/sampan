@@ -62,10 +62,7 @@ priv fn create_with(vm: Vm, runtime: Runtime, mounts: Vec<str>)
 {
     match runtime {
         .Docker => create_from_image(vm, mounts)?,
-        .Containerd => {
-            let spec = VmSpec { mounts: mounts.clone(), image: .Template, runtime: .Containerd }
-            create(vm, spec)?
-        },
+        .Containerd => create_containerd(vm, mounts)?,
     }
 }
 

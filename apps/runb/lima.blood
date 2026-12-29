@@ -3,6 +3,8 @@ namespace runb
 priv const TEMPLATE: str = "template:docker-rootful"
 priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"
 
+priv const CONTAINERD_MARK: str = r#".env.runb_runtime="containerd""#
+
 priv const CONTAINERD_PROBE: str =
 r#"#!/bin/sh
 sudo nerdctl info >/dev/null
@@ -20,9 +22,15 @@ priv struct Instance {
     priv config: Option<InstanceConfig>,
 }
 
-@derive(Copy, std.Json)
+@derive(std.Json)
 priv struct InstanceConfig {
     priv containerd: Option<ContainerdConfig>,
+    priv env: Option<GuestEnv>,
+}
+
+@derive(std.Json)
+priv struct GuestEnv {
+    priv runb_runtime: Option<str>,
 }
 
 @derive(Copy, std.Json)
@@ -96,13 +104,27 @@ priv fn runtime_of(instance: Option<Instance>) -> Runtime {
     let .Some(config) = found.config else {
         return .Docker
     }
-    let .Some(containerd) = config.containerd else {
-        return .Docker
-    }
-    if containerd.system {
+    if installed_by_lima(config.containerd) || marked_containerd(config.env) {
         .Containerd
     } else {
         .Docker
+    }
+}
+
+priv fn installed_by_lima(containerd: Option<ContainerdConfig>) -> bool {
+    match containerd {
+        .Some(found) => found.system,
+        .None => false,
+    }
+}
+
+priv fn marked_containerd(env: Option<GuestEnv>) -> bool {
+    let .Some(found) = env else {
+        return false
+    }
+    match found.runb_runtime {
+        .Some(name) => name == "containerd",
+        .None => false,
     }
 }
 
@@ -169,8 +191,9 @@ priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
     }
     push_mounts(mut args, spec.mounts)
     args.push("--name=$name")
+    let prebuilt = !(spec.image is .Template)
     if spec.runtime == .Containerd {
-        args.push("--containerd=system")
+        args.push(if prebuilt { "--containerd=none" } else { "--containerd=system" })
         args.push(CONTAINERD_TEMPLATE.clone())
     } else {
         args.push(TEMPLATE.clone())
@@ -181,6 +204,10 @@ priv fn create_args(name: str, spec: VmSpec) -> Vec<str> {
     }
     args.push("--set")
     args.push(guest_setup(spec.runtime))
+    if prebuilt && spec.runtime == .Containerd {
+        args.push("--set")
+        args.push(CONTAINERD_MARK.clone())
+    }
     args
 }
 

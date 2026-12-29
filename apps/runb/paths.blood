@@ -1,6 +1,7 @@
 namespace runb
 
 priv const IMAGE_VERSION: str = "0.3.0"
+priv const CONTAINERD_IMAGE_VERSION: str = "0.1.0"
 
 priv struct Vm {
     priv home: str,
@@ -35,4 +36,8 @@ priv fn images_dir(home: str) -> str {
 
 priv fn image_path(home: str) -> str {
     std.path.join(images_dir(home), "docker-$IMAGE_VERSION.img")
+}
+
+priv fn containerd_image_path(home: str) -> str {
+    std.path.join(images_dir(home), "containerd-$CONTAINERD_IMAGE_VERSION.img")
 }
