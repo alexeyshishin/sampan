@@ -43,7 +43,7 @@ jobs:
               exit 1
             fi
           fi
-          name=sampan-$RUNTIME-$version-arm64.qcow2
+          name=sampan-$RUNTIME-$version-arm64.raw.gz
           {
             echo "VERSION=$version"
             echo "IMAGE=/var/tmp/sampan-image/$name"

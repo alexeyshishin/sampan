@@ -28,7 +28,7 @@ cleanup() {
 }
 
 install_host_packages() {
-    local -A packages=([qemu-img]=qemu-utils [partprobe]=parted)
+    local -A packages=([partprobe]=parted)
     local tool missing=()
     for tool in "${!packages[@]}"; do
         command -v "$tool" >/dev/null || missing+=("${packages[$tool]}")
@@ -217,7 +217,7 @@ main() {
         runtime=containerd
     fi
     echo "runtime: $runtime"
-    qemu-img convert -O raw "$1" "$work/disk.raw"
+    gzip -dc "$1" >"$work/disk.raw"
     mount_image
     check_files
     if (($# == 2)); then

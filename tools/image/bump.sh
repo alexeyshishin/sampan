@@ -29,7 +29,7 @@ if [[ $newest != "$version" ]]; then
 fi
 
 read -r digest file <"$sums"
-if [[ ! $digest =~ ^[0-9a-f]{128}$ || $file != "sampan-$runtime-$version-arm64.qcow2" ]]; then
+if [[ ! $digest =~ ^[0-9a-f]{128}$ || $file != "sampan-$runtime-$version-arm64.raw.gz" ]]; then
     echo "$sums does not describe the $runtime image $version" >&2
     exit 1
 fi
@@ -40,6 +40,7 @@ updated=$(mktemp)
 trap 'rm -f "$updated"' EXIT
 sed -e "s/^\(priv const ${prefix}_IMAGE_VERSION: str = \)\".*\"\$/\1\"$version\"/" \
     -e "s/\"runb-$runtime-[\$]/\"sampan-$runtime-\$/" \
+    -e "s/\([\$]${prefix}_IMAGE_VERSION-arm64\)\.qcow2\"/\1.raw.gz\"/" \
     -e "/^priv const ${prefix}_SHA512_HEAD: str =\$/{n;s/.*/\"$head\"/;}" \
     -e "/^priv const ${prefix}_SHA512_TAIL: str =\$/{n;s/.*/\"$tail\"/;}" \
     "$config" >"$updated"

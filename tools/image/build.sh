@@ -214,7 +214,7 @@ trim_and_unmount_image() {
 
 write_output() {
     local name=$1
-    qemu-img convert -c -f raw -O qcow2 "$work/disk.raw" "$work/$name"
+    gzip -9 -n -c "$work/disk.raw" >"$work/$name"
     (cd "$work" && sha512sum "$name" >"$name.sha512sum")
     mv "$work/$name" "$work/$name.sha512sum" "$OUTPUT_DIR/"
 }
@@ -225,7 +225,7 @@ main() {
     local runtime=${2:-docker}
     [[ -n $1 && ($runtime == docker || $runtime == containerd) ]] || die "$usage"
     ((EUID == 0)) || die "run as root"
-    local name=sampan-$runtime-$1-arm64.qcow2
+    local name=sampan-$runtime-$1-arm64.raw.gz
     umask 022
     trap cleanup EXIT
     install_host_packages

@@ -49,7 +49,7 @@ jobs:
           fi
           assets=$(mktemp -d "$RUNNER_TEMP/assets.XXXXXX")
           gh release download "$TAG" --dir "$assets" \
-            --pattern '*.qcow2' --pattern '*.sha512sum'
+            --pattern '*.raw.gz' --pattern '*.sha512sum'
           (cd "$assets" && sha512sum -c ./*.sha512sum)
           echo "ASSETS=$assets" >>"$GITHUB_ENV"
 
