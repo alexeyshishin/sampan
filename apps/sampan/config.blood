@@ -6,7 +6,7 @@ priv const INSTANCE: str = "sampan"
 priv const DOCKER_TEMPLATE: str = "template:docker-rootful"
 priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"
 
-priv const RELEASES: str = "https://github.com/alexeyshishin/runb/releases/download"
+priv const RELEASES: str = "https://github.com/alexeyshishin/sampan/releases/download"
 priv const IMAGE_ARCH: str = "aarch64"
 
 priv const DOCKER_IMAGE_VERSION: str = "0.3.0"
