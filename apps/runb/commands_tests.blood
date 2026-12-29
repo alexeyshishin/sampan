@@ -8,9 +8,9 @@ priv const OWN_SOCKET: str =
 priv const RELEASE: str = "https://github.com/alexeyshishin/runb/releases/download/image/v"
 priv const QCOW2: str = "$RELEASE$IMAGE_VERSION/runb-docker-$IMAGE_VERSION-arm64.qcow2"
 priv const SUM_HEAD: str =
-"3bfd6684ad1f91c66c7522e881abd2207940a91010c50f5aeb34f3f88d223f3c"
+"3642b751b319b9f0e934294de31c96c4cb39a36840f777335a2900f7f574df38"
 priv const SUM_TAIL: str =
-"7a35cd5c30fb1c023e8ebae49b9d5f7a1a07018505819e9ab436771a22967b32"
+"7d35e2a73387acff16f2955d6ca076ecb82d9a569f8f1984b1ac3e42b67561c0"
 priv const SOURCE: str = "\"location\":\"$QCOW2\",\"arch\":\"aarch64\""
 priv const PUBLISHED: str = ".images=[{$SOURCE,\"digest\":\"sha512:$SUM_HEAD$SUM_TAIL\"}]"
 priv const DOWNLOAD: str = "$CREATE --set $PUBLISHED --set $OWN_SOCKET"

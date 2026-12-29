@@ -1,6 +1,6 @@
 namespace runb
 
-priv const IMAGE_VERSION: str = "0.2.0"
+priv const IMAGE_VERSION: str = "0.3.0"
 
 priv struct Vm {
     priv home: str,

@@ -15,10 +15,10 @@ priv const QEMU_KILLED: str = "forcibly killing QEMU"
 priv const RELEASES: str = "https://github.com/alexeyshishin/runb/releases/download"
 
 priv const PUBLISHED_SHA512_HEAD: str =
-"3bfd6684ad1f91c66c7522e881abd2207940a91010c50f5aeb34f3f88d223f3c"
+"3642b751b319b9f0e934294de31c96c4cb39a36840f777335a2900f7f574df38"
 
 priv const PUBLISHED_SHA512_TAIL: str =
-"7a35cd5c30fb1c023e8ebae49b9d5f7a1a07018505819e9ab436771a22967b32"
+"7d35e2a73387acff16f2955d6ca076ecb82d9a569f8f1984b1ac3e42b67561c0"
 
 priv const UNAVAILABLE: str = "the published image is not available, runb builds one locally\n"
 
