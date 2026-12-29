@@ -4,7 +4,7 @@
 
 Fast Docker without Docker Desktop, written in [Blood](https://github.com/anomalyco/blood). A new Docker VM is ready in about 7 seconds, 5 times faster than Colima (measured on an arm64 Mac, image already downloaded).
 
-sampan starts a Linux VM with [Lima](https://lima-vm.io) and runs Docker or containerd in it. Works on macOS and Linux.
+sampan starts a Linux VM with [Lima](https://lima-vm.io) and runs Docker or containerd in it, with Kubernetes if you ask. Works on macOS and Linux.
 
 ## Install
 
@@ -55,6 +55,21 @@ sampan nerdctl run --rm hello-world
 ```
 
 `nerdctl` runs as root inside the VM, so it sees only the host folders passed with `--mount`. A VM keeps its runtime. To change it, run `sampan delete` first, which also deletes the images and containers.
+
+### Kubernetes
+
+Add `--kubernetes` to get [k3s](https://k3s.io) on Docker or containerd, on a new VM or on one you already have. You need `kubectl` on your computer, on macOS `brew install kubectl`.
+
+```sh
+sampan start --kubernetes
+kubectl --context sampan get nodes
+```
+
+After that a plain `sampan start` brings the cluster back. Your current kubectl context stays as it is. NodePort and LoadBalancer services answer on `127.0.0.1`, a few seconds after start. Traefik is off.
+
+Pods can run images you build yourself if they set `imagePullPolicy: Never`. With containerd, build them with `sampan nerdctl -n k8s.io build`.
+
+There is no command to turn Kubernetes off. `sampan delete` removes it with the VM, along with the `sampan` context.
 
 ## Good to know
 
