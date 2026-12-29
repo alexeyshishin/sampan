@@ -9,14 +9,14 @@ priv const CONTAINERD_TEMPLATE: str = "template:ubuntu-lts"
 priv const RELEASES: str = "https://github.com/alexeyshishin/sampan/releases/download"
 priv const IMAGE_ARCH: str = "aarch64"
 
-priv const DOCKER_IMAGE_VERSION: str = "0.4.0"
-priv const DOCKER_IMAGE_FILE: str = "sampan-docker-$DOCKER_IMAGE_VERSION-arm64.qcow2"
+priv const DOCKER_IMAGE_VERSION: str = "0.5.0"
+priv const DOCKER_IMAGE_FILE: str = "sampan-docker-$DOCKER_IMAGE_VERSION-arm64.raw.gz"
 priv const DOCKER_IMAGE_URL: str =
     "$RELEASES/image/v$DOCKER_IMAGE_VERSION/$DOCKER_IMAGE_FILE"
 priv const DOCKER_SHA512_HEAD: str =
-"4290b5ff9fb825e9da35fe14cadc3fcc84a31069cfc3756548f15b2f91540f21"
+"b91106cb3bae58a14a0b855b03a85027cdb55ffb83c17186eaaf7c4836880989"
 priv const DOCKER_SHA512_TAIL: str =
-"ac5624d2c5baa0dd61d3b1d595e5ea10c32772e199f4cf151f469e8413bc5713"
+"1da677ee3735959df774d0171887c588eb0b07a455626f18de09e86a0dc6d5bc"
 
 priv const CONTAINERD_IMAGE_VERSION: str = "0.3.0"
 priv const CONTAINERD_IMAGE_FILE: str =
