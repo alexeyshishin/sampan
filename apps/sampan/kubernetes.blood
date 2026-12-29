@@ -5,14 +5,32 @@ priv const KUBERNETES_FLAG: str = "--kubernetes"
 priv const K3S_INSTALL: str =
 r#"set -eu
 if [ ! -f /etc/systemd/system/k3s.service ]; then
-    if ! command -v socat >/dev/null; then
-        apt-get update -qq
-        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq socat >/dev/null
+    if [ "$runtime" = docker ]; then
+        if ! command -v socat >/dev/null; then
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq socat >/dev/null
+        fi
+        set -- --docker
+    else
+        mkdir -p /etc/containerd/conf.d
+        cat >/etc/containerd/conf.d/sampan-k3s.toml <<'TOML'
+version = 3
+
+[plugins.'io.containerd.cri.v1.runtime'.cni]
+  bin_dirs = ['/var/lib/rancher/k3s/data/cni']
+  conf_dir = '/var/lib/rancher/k3s/agent/etc/cni/net.d'
+TOML
+        systemctl restart containerd
+        if ! containerd config dump 2>/dev/null | grep -q /var/lib/rancher/k3s/data/cni; then
+            echo "containerd ignores /etc/containerd/conf.d" >&2
+            exit 1
+        fi
+        set -- --container-runtime-endpoint unix:///run/containerd/containerd.sock
     fi
     script=$(mktemp)
     curl -fsSL "$installer" -o "$script"
     INSTALL_K3S_VERSION="$version" INSTALL_K3S_SKIP_START=true sh "$script" server \
-        --write-kubeconfig-mode 644 --disable=traefik --https-listen-port "$port" --docker
+        --write-kubeconfig-mode 644 --disable=traefik --https-listen-port "$port" "$@"
     rm -f "$script"
 fi
 "#
@@ -43,14 +61,11 @@ priv fn start_command(vm: Vm, words: Vec<str>) -> u8
         return start(vm, rest)?
     }
     require_kubectl()?
-    if runtime_to_start(vm, rest)? == .Containerd {
-        std.sys.Stdio.eprintln("sampan: --kubernetes does not support containerd yet")
-        return 1
-    }
+    let runtime = runtime_to_start(vm, rest)?
     let code = start(vm, rest)?
     if code == 0 {
         if asked {
-            install_kubernetes(vm)?
+            install_kubernetes(vm, runtime)?
         } else {
             run_as_root(vm, K3S_WAIT)?
         }
@@ -98,10 +113,11 @@ priv fn free_port() -> u16
     port?
 }
 
-priv fn install_kubernetes(vm: Vm)
+priv fn install_kubernetes(vm: Vm, runtime: Runtime)
     needs { std.sys.Net, std.sys.Process }
     fails { std.sys.IoError, Failure }
 {
-    let settings = "version=$K3S_VERSION\ninstaller=$K3S_INSTALLER\nport=${free_port()?}"
+    let release = "version=$K3S_VERSION\ninstaller=$K3S_INSTALLER"
+    let settings = "$release\nport=${free_port()?}\nruntime=${runtime_name(runtime)}"
     run_as_root(vm, "$settings\n$K3S_INSTALL$K3S_WAIT")?
 }

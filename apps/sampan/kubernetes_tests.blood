@@ -24,7 +24,7 @@ test "the kubernetes flag installs k3s for docker on a free port" {
         assert start_command(vm, ["--kubernetes"])? == 0
         let lines: Vec<str> = transcript()?
         assert lines.contains(PREFLIGHT)
-        assert [line.clone() for line in lines if line.ends_with("\"$$port\" --docker")].len() == 1
+        assert lines.contains("runtime=docker")
         let ports = [line.replace("port=", "") for line in lines if line.starts_with("port=")]
         assert ports.len() == 1
         assert !ports.contains("0")
@@ -41,12 +41,24 @@ test "a kubectl failure stops a kubernetes start before the VM is touched" {
     }
 }
 
-test "the kubernetes flag refuses containerd without changing the VM" {
+test "the kubernetes flag installs k3s against the containerd of an existing VM" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
-        let vm = given_host(CONTAINERD, "default\n")?
-        assert start_command(vm, ["--kubernetes"])? == 1
-        assert start_command(given_host("", "")?, ["--runtime", "containerd", "--kubernetes"])? == 1
-        assert transcript()? == [PREFLIGHT.clone(), PREFLIGHT.clone()]
+        let vm = given_host(CONTAINERD, "")?
+        given_disk()?
+        std.sys.write_text("/fake/guest_kubeconfig", "{$GUEST_CLUSTER,$GUEST_USER}")?
+        assert start_command(vm, ["--kubernetes"])? == 0
+        let lines: Vec<str> = transcript()?
+        assert lines.contains("runtime=containerd")
+        assert [line.clone() for line in lines if line.starts_with("docker ")].is_empty()
+    }
+}
+
+test "a new containerd VM gets k3s for containerd" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, FakeHost, std.sys.Net.Live } {
+        let vm = given_host("", "")?
+        std.sys.write_text("/fake/guest_kubeconfig", "{$GUEST_CLUSTER,$GUEST_USER}")?
+        assert start_command(vm, ["--runtime", "containerd", "--kubernetes"])? == 0
+        assert transcript()?.contains("runtime=containerd")
     }
 }
 
