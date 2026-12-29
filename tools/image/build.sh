@@ -5,8 +5,12 @@ readonly BASE_URL=https://cloud-images.ubuntu.com/minimal/releases/resolute/rele
 readonly BASE_FILE=ubuntu-26.04-minimal-cloudimg-arm64.img
 readonly BASE_SHA256=a5c9c84c6b89a67016c83631a0007570cf47c8ad19c35721ec33c0b8a699a867
 readonly DOCKER_VERSION=29.10.2
+readonly NERDCTL_VERSION=2.4.5
+readonly NERDCTL_SHA256=e2636e401c24b35f5bd918bc233c5a018717c2531f72e4b323f8fe79ffae715e
+readonly NERDCTL_RELEASES=https://github.com/containerd/nerdctl/releases/download
 readonly OUTPUT_DIR=/var/tmp/runb-image
-readonly UNITS=(docker.service docker.socket containerd.service)
+readonly DOCKER_UNITS=(docker.service docker.socket containerd.service)
+readonly CONTAINERD_UNITS=(containerd.service buildkit.service stargz-snapshotter.service)
 readonly UNWANTED=(snapd lxd-installer)
 
 work=
@@ -115,7 +119,42 @@ install_docker() {
     install -d "$root/etc/docker"
     printf '{"features":{"cdi":true,"containerd-snapshotter":true}}\n' \
         >"$root/etc/docker/daemon.json"
-    in_chroot systemctl enable "${UNITS[@]}"
+    in_chroot systemctl enable "${DOCKER_UNITS[@]}"
+}
+
+write_containerd_config() {
+    install -d "$root/etc/containerd" "$root/etc/buildkit"
+    cat >"$root/etc/containerd/config.toml" <<'EOF'
+version = 2
+imports = ["/etc/containerd/conf.d/*.toml"]
+
+[plugins."io.containerd.grpc.v1.cri"]
+  enable_cdi = true
+
+[proxy_plugins.stargz]
+  type = "snapshot"
+  address = "/run/containerd-stargz-grpc/containerd-stargz-grpc.sock"
+EOF
+    cat >"$root/etc/buildkit/buildkitd.toml" <<'EOF'
+[worker.oci]
+  enabled = false
+
+[worker.containerd]
+  enabled = true
+  namespace = "default"
+  snapshotter = "overlayfs"
+EOF
+}
+
+install_containerd() {
+    local archive=nerdctl-full-$NERDCTL_VERSION-linux-arm64.tar.gz
+    download "$NERDCTL_RELEASES/v$NERDCTL_VERSION/$archive" "$work/$archive"
+    echo "$NERDCTL_SHA256  $work/$archive" | sha256sum -c --quiet
+    tar -C "${root:?}/usr/local" --no-same-owner -xzf "$work/$archive"
+    in_chroot apt-get update -qq
+    in_chroot apt-get install -y -qq rsync iptables fuse3
+    write_containerd_config
+    in_chroot systemctl enable "${CONTAINERD_UNITS[@]}"
 }
 
 remove_unwanted_packages() {
@@ -128,7 +167,15 @@ verify_docker() {
         reported=$(in_chroot "$binary" --version)
         [[ $reported == "Docker version $DOCKER_VERSION, "* ]] || die "unexpected: $reported"
     done
-    in_chroot systemctl is-enabled "${UNITS[@]}"
+    in_chroot systemctl is-enabled "${DOCKER_UNITS[@]}"
+}
+
+verify_containerd() {
+    local reported
+    reported=$(in_chroot /usr/local/bin/nerdctl --version)
+    [[ $reported == "nerdctl version $NERDCTL_VERSION" ]] || die "unexpected: $reported"
+    in_chroot /usr/local/bin/containerd --version
+    in_chroot systemctl is-enabled "${CONTAINERD_UNITS[@]}"
 }
 
 remove_build_traces() {
@@ -159,9 +206,12 @@ write_output() {
 }
 
 main() {
-    [[ $# -eq 1 && -n $1 ]] || die "usage: build.sh <version>"
+    local usage="usage: build.sh <version> [docker|containerd]"
+    (($# == 1 || $# == 2)) || die "$usage"
+    local runtime=${2:-docker}
+    [[ -n $1 && ($runtime == docker || $runtime == containerd) ]] || die "$usage"
     ((EUID == 0)) || die "run as root"
-    local name=runb-docker-$1-arm64.qcow2
+    local name=runb-$runtime-$1-arm64.qcow2
     umask 022
     trap cleanup EXIT
     install_host_packages
@@ -171,9 +221,9 @@ main() {
     unpack_base_image
     mount_image
     enter_chroot
-    install_docker
+    "install_$runtime"
     remove_unwanted_packages
-    verify_docker
+    "verify_$runtime"
     leave_chroot
     remove_build_traces
     trim_and_unmount_image
