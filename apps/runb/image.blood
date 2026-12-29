@@ -2,6 +2,8 @@ namespace runb
 
 priv const CLEANUP: str =
 r#"set -e
+export DEBIAN_FRONTEND=noninteractive
+apt-get -o DPkg::Lock::Timeout=60 purge -y -qq snapd lxd-installer
 cloud-init clean --logs --configs network
 rm -f /var/lib/docker/engine-id /etc/ssh/ssh_host_*
 truncate -s 0 /etc/machine-id

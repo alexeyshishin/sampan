@@ -178,6 +178,7 @@ check_files() {
     rule "no apt logs" no_files "$root/var/log/apt"
     rule "no cloud-init logs" no_files "$root"/var/log/cloud-init*
     rule "no journal" no_files "$root/var/log/journal"
+    rule "no snapd" absent "$root/usr/lib/snapd"
     rule "docker.service is enabled" unit_enabled docker.service
     rule "docker.socket is enabled" unit_enabled docker.socket
 }

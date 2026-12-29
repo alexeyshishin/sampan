@@ -7,6 +7,7 @@ readonly BASE_SHA256=a5c9c84c6b89a67016c83631a0007570cf47c8ad19c35721ec33c0b8a69
 readonly DOCKER_VERSION=29.10.2
 readonly OUTPUT_DIR=/var/tmp/runb-image
 readonly UNITS=(docker.service docker.socket containerd.service)
+readonly UNWANTED=(snapd lxd-installer)
 
 work=
 root=
@@ -117,6 +118,10 @@ install_docker() {
     in_chroot systemctl enable "${UNITS[@]}"
 }
 
+remove_unwanted_packages() {
+    in_chroot apt-get purge -y -qq "${UNWANTED[@]}"
+}
+
 verify_docker() {
     local binary reported
     for binary in docker dockerd; do
@@ -167,6 +172,7 @@ main() {
     mount_image
     enter_chroot
     install_docker
+    remove_unwanted_packages
     verify_docker
     leave_chroot
     remove_build_traces
