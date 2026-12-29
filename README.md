@@ -51,7 +51,7 @@ Docker is the default. To get containerd with [nerdctl](https://github.com/conta
 
 The first start downloads a disk image, about 300 MB for Docker and 450 MB for containerd. Ready images exist for arm64 only. On x86_64, sampan should build the Docker image itself and let Lima install containerd, but neither is tested yet.
 
-Everything is stored in `~/.sampan`, set `RUNB_HOME` to move it.
+Everything is stored in `~/.sampan`, set `SAMPAN_HOME` to move it.
 
 ## License
 
