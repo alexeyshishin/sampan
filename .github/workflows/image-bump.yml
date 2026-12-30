@@ -64,7 +64,7 @@ jobs:
       - name: Install Blood
         if: steps.config.outputs.changed == 'true'
         env:
-          BLOOD_VERSION: 0.0.26
+          BLOOD_VERSION: 0.0.28
         run: |
           source=https://raw.githubusercontent.com/anomalyco/blood
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/install.sh" \

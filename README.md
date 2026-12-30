@@ -16,7 +16,7 @@ brew install alexeyshishin/tap/sampan
 
 To update, run `brew upgrade sampan`.
 
-To build from source instead, you need Lima, [Blood](https://github.com/anomalyco/blood) 0.0.26 and the docker CLI for the Docker runtime. `~/.local/bin` must be in your `PATH`.
+To build from source instead, you need Lima, [Blood](https://github.com/anomalyco/blood) 0.0.28 and the docker CLI for the Docker runtime. `~/.local/bin` must be in your `PATH`.
 
 ```sh
 mkdir -p ~/.local/bin
